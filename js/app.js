@@ -570,10 +570,28 @@
         acts.append(h('button', { class: 'sm', type: 'button', text: 'Передати…', onclick: () => { host.textContent = ''; host.append(reassignForm(U, t, reload)); } }));
       }
       if (t.status === 'active' && t.repeat === 'none' && (boss || mine)) acts.append(h('button', { class: 'sm', type: 'button', text: 'Перенести…', onclick: () => { host.textContent = ''; host.append(moveForm(t, reload)); } }));
-      inner.append(acts, host, cm);
+      const resBox = h('div');
+      inner.append(resBox, acts, host, cm);
+      if (!boss && t.status === 'active' && S.unit && S.unit.role === 'member') {
+        try { await drawQuickResult(resBox, U, t, reload); } catch (e) { /* плану на сьогодні немає — блок не показуємо */ }
+      }
       await drawComments(cm, t);
     });
     return det;
+  }
+  async function drawQuickResult(box, U, t, reload) {
+    const plan = await rpc('dv_plan', { p_unit: U.id, p_user: S.me.id, p_day: today() });
+    const row = (plan || []).find((x) => x.task_id === t.id);
+    if (!row) return;
+    box.textContent = '';
+    const note = h('input', { type: 'text', maxlength: 500, placeholder: 'Пояснення (обовʼязково для «Частково» і «Не виконано»)', 'aria-label': 'Пояснення' });
+    note.value = row.note || '';
+    const set = async (res) => { await rpc('dv_task_result', { p_task: t.id, p_result: res, p_note: note.value }); toast('Результат записано в доповідь за сьогодні'); await reload(); };
+    const btn = (res, txt) => { const b = h('button', { class: 'sm' + (row.result === res ? ' pri' : ''), type: 'button', text: txt, 'data-res': res }); b.onclick = busy(b, () => set(res)); return b; };
+    box.append(h('div', { class: 'sub' },
+      h('div', { class: 'lbl', text: 'Результат за сьогодні' + (row.result ? ': ' + RESN[row.result] : '') }),
+      h('div', { class: 'row' }, btn('done', 'Виконано'), btn('part', 'Частково'), btn('no', 'Не виконано')), note,
+      h('p', { class: 'muted', text: 'Це чернетка доповіді дня. Подати доповідь можна у вкладці «Доповідь».' })));
   }
   const stBtn = (t, st, txt, reload) => { const b = h('button', { class: 'sm', type: 'button', text: txt }); b.onclick = busy(b, async () => { await q(sb.from('dv_tasks').update({ status: st }).eq('id', t.id)); toast('Готово'); await reload(); }); return b; };
   function moveForm(t, reload) {

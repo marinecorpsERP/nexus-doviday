@@ -42,6 +42,7 @@ window.supabase = { createClient() {
       if (n === 'dv_candidates') return ok(db.users.filter((u) => !db.dv_members.some((m) => m.user_id === u.id)).map((u) => ({ id: u.id, name: u.name })));
       if (n === 'dv_task_comments') return ok(db.dv_comments.filter((c) => c.task_id === a.p_task).map((c) => ({ id: c.id, author_name: nm(c.author_id), body: c.body, created_at: '2026-12-11T10:00:00Z' })));
       if (n === 'dv_task_add_own') { db.dv_tasks.push({ id: ++db.seq, unit_id: a.p_unit, assignee_id: me, title: a.p_title, description: a.p_description, kind: 'own', repeat: 'none', priority: 0, date_from: a.p_date, status: 'active' }); return ok(db.seq); }
+      if (n === 'dv_task_result') { if (a.p_result !== 'done' && (a.p_note || '').trim().length < 3) return err('Поясніть'); const t = db.dv_tasks.find((x) => x.id === a.p_task); const day = new Date().toLocaleDateString('sv'); let rep = db.dv_reports.find((r) => r.user_id === me && r.day === day); if (!rep) { rep = { id: ++db.seq, unit_id: t.unit_id, user_id: me, day, status: 'draft' }; db.dv_reports.push(rep); } const ex = db.dv_report_tasks.find((x) => x.report_id === rep.id && x.task_id === t.id); if (ex) Object.assign(ex, { result: a.p_result, note: a.p_note }); else db.dv_report_tasks.push({ report_id: rep.id, task_id: t.id, result: a.p_result, note: a.p_note }); return ok(null); }
       if (n === 'dv_task_move') { if (!a.p_reason || a.p_reason.trim().length < 3) return err('Вкажіть причину перенесення'); const t = db.dv_tasks.find((x) => x.id === a.p_task); db.dv_comments.push({ id: ++db.seq, task_id: t.id, author_id: me, body: '↪ Перенесено з ' + t.date_from + ' на ' + a.p_date + '. Причина: ' + a.p_reason }); t.date_from = a.p_date; return ok(null); }
       if (n === 'dv_task_reassign') { if (!a.p_reason || a.p_reason.trim().length < 3) return err('Вкажіть причину передачі'); const t = db.dv_tasks.find((x) => x.id === a.p_task); db.dv_comments.push({ id: ++db.seq, task_id: t.id, author_id: me, body: '⇄ Передано → ' + (nm(a.p_assignee) || 'усім') + '. Причина: ' + a.p_reason }); t.assignee_id = a.p_assignee; return ok(null); }
       if (n === 'dv_plan') { const rep = db.dv_reports.find((r) => r.user_id === a.p_user && r.day === a.p_day); const rt = rep ? db.dv_report_tasks.filter((x) => x.report_id === rep.id) : [];
@@ -135,6 +136,13 @@ window.supabase = { createClient() {
   await p.locator('details.task', { hasText: 'Підготувати список' }).locator('summary').click(); await p.waitForTimeout(400);
   A(!(await p.getByRole('button', { name: 'Редагувати' }).count()), 'учасник не бачить «Редагувати»');
   A((await p.getByRole('button', { name: 'Перенести…' }).count()) === 1, 'виконавець може перенести свою разову задачу');
+  A((await p.getByRole('button', { name: 'Виконано', exact: true }).count()) === 0, 'задача не з плану сьогодні — кнопок результату немає');
+  await p.locator('details.task', { hasText: 'Щоденний звіт усім' }).locator('summary').click(); await p.waitForTimeout(500);
+  A((await p.getByRole('button', { name: 'Виконано', exact: true }).count()) === 1, 'у картці задачі з плану сьогодні є кнопки результату');
+  await p.getByRole('button', { name: 'Частково', exact: true }).click(); await p.waitForTimeout(300);
+  A((await p.evaluate(() => window.__db.dv_report_tasks.filter((x) => x.result === 'part').length)) === 0, '«Частково» без пояснення не записується');
+  await p.fill('input[aria-label="Пояснення"]', 'Чекаю документи'); await p.getByRole('button', { name: 'Частково', exact: true }).click(); await p.waitForTimeout(500);
+  A((await p.evaluate(() => window.__db.dv_report_tasks.some((x) => x.result === 'part' && x.note === 'Чекаю документи'))), 'результат із поясненням записано в доповідь');
   await browser.close();
   console.log(errors.length ? '\nПОМИЛКИ:\n' + errors.join('\n') : '\nУсе гаразд, помилок консолі немає'); process.exit(errors.length ? 1 : 0);
 })();
