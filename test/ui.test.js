@@ -12,6 +12,7 @@ window.supabase = { createClient() {
     rpc: (n, a) => {
       if (n === 'dv_me') return ok(st.me);
       if (n === 'dv_my_units') return ok(st.units);
+      if (n === 'dv_unit_people') return ok([]);
       if (n === 'dv_create_unit') { if (!a.p_name.trim()) return Promise.resolve({ data: null, error: { message: 'Вкажіть назву підрозділу' } }); const id = st.nextId++; st.units.push({ id, name: a.p_name, active: true, role: 'head' }); st.cats = a.p_template === 'blocks10' ? Array.from({ length: 11 }, (_, i) => ({ id: i, title: 'Блок ' + i, is_block: true, active: true, sort: i })) : []; return ok(id); }
       return ok(null);
     },

@@ -83,24 +83,253 @@
     if (S.unit) renderUnit(body).catch((e) => { body.textContent = ''; body.append(h('p', { class: 'err', text: errText(e) })); });
   }
 
-  // ---------- підрозділ (огляд) ----------
+  // ---------- підрозділ ----------
+  const PRI = ['звичайний', 'високий', 'терміновий'];
+  const DOW = ['', 'понеділок', 'вівторок', 'середа', 'четвер', 'пʼятниця', 'субота', 'неділя'];
+  const DOWS = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+  const today = () => new Date().toLocaleDateString('sv');
+  const fmt = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('.') : '');
+  const isBoss = () => S.unit && (S.unit.role === 'admin' || S.unit.role === 'head');
+  const busy = (btn, fn) => async () => { btn.disabled = true; try { await fn(); } catch (e) { toast('⚠ ' + errText(e), 6000); } finally { btn.disabled = false; } };
+
   async function renderUnit(body) {
     const id = S.unit.id;
-    const [cats, sets, members] = await Promise.all([
-      q(sb.from('dv_categories').select('id,title,is_block,active,sort').eq('unit_id', id).order('sort')),
+    const [cats, sets, people] = await Promise.all([
+      q(sb.from('dv_categories').select('id,title,is_block,active,sort').eq('unit_id', id).order('sort').order('id')),
       q(sb.from('dv_settings').select('key,value').eq('unit_id', id)),
-      q(sb.from('dv_members').select('user_id,role,active').eq('unit_id', id))]);
+      rpc('dv_unit_people', { p_unit: id })]);
     const kv = {}; sets.forEach((r) => { kv[r.key] = r.value; });
-    const activeCats = cats.filter((c) => c.active);
+    const U = { id, cats, kv, people, reload: () => renderUnit(body) };
+    const tabs = isBoss() ? [['overview', 'Огляд'], ['tasks', 'Задачі'], ['people', 'Учасники'], ['settings', 'Налаштування']] : [['overview', 'Огляд'], ['tasks', 'Мої задачі']];
+    if (!tabs.some((t) => t[0] === S.tab)) S.tab = 'overview';
+    const box = h('div');
     body.textContent = '';
     body.append(
       h('div', { class: 'card' }, h('h2', { text: S.unit.name }), h('div', { class: 'row' }, chip(ROLE[S.unit.role] || S.unit.role, 'blue'), S.unit.active ? chip('Активний', 'green') : chip('Вимкнено', 'amber'))),
+      h('div', { class: 'tabs', role: 'tablist' }, ...tabs.map((t) => h('button', { class: 'tab' + (S.tab === t[0] ? ' on' : ''), type: 'button', role: 'tab', text: t[1], onclick: () => { S.tab = t[0]; U.reload().catch((e) => toast('⚠ ' + errText(e), 6000)); } }))),
+      box);
+    const fn = { overview: tabOverview, tasks: tabTasks, people: tabPeople, settings: tabSettings }[S.tab];
+    await fn(box, U);
+  }
+
+  function tabOverview(box, U) {
+    const kv = U.kv; const act = U.cats.filter((c) => c.active);
+    box.append(
       h('div', { class: 'card' }, h('h3', { text: 'Розклад' }),
-        h('p', { class: 'muted', text: `Нагадування ${kv.remind_time || '—'} · прострочка ${kv.overdue_time || '—'} · зведення ${kv.summary_time || '—'} · робочі дні ${kv.work_days || '—'} · здача заднім числом ${kv.back_days || '0'} дн.` })),
-      h('div', { class: 'card' }, h('h3', { text: 'Категорії (' + activeCats.length + ')' }),
-        activeCats.length ? h('ul', { class: 'plain' }, ...activeCats.map((c) => h('li', {}, c.title, ' ', c.is_block ? chip('блок доповіді', 'blue') : chip('мітка')))) : h('p', { class: 'muted', text: 'Категорій немає — підрозділ працює лише із задачами.' })),
-      h('div', { class: 'card' }, h('h3', { text: 'Учасники' }), h('p', { class: 'muted', text: members.filter((m) => m.active).length + ' (керівник бачить усіх, учасник — лише себе)' })),
-      h('div', { class: 'card' }, h('p', { class: 'muted', text: 'Далі: задачі, доповідь дня, журнал, аналітика — наступні етапи.' })));
+        h('p', { class: 'muted', text: `Нагадування ${kv.remind_time || '—'} · прострочка ${kv.overdue_time || '—'} · зведення ${kv.summary_time || '—'} · робочі дні ${(kv.work_days || '').split(',').filter(Boolean).map((d) => DOWS[d]).join(', ') || '—'} · здача заднім числом ${kv.back_days || '0'} дн.` })),
+      h('div', { class: 'card' }, h('h3', { text: 'Категорії (' + act.length + ')' }),
+        act.length ? h('ul', { class: 'plain' }, ...act.map((c) => h('li', {}, c.title, ' ', c.is_block ? chip('блок доповіді', 'blue') : chip('мітка')))) : h('p', { class: 'muted', text: 'Категорій немає — підрозділ працює лише із задачами.' })),
+      h('div', { class: 'card' }, h('h3', { text: 'Учасники' }), h('p', { class: 'muted', text: isBoss() ? U.people.filter((m) => m.active).length + ' активних (керівник бачить усіх, учасник — лише себе)' : 'Ви бачите лише свої задачі та доповіді.' })),
+      h('div', { class: 'card' }, h('p', { class: 'muted', text: 'Далі: доповідь дня, журнал, аналітика — наступні етапи.' })));
+  }
+
+  // ----- учасники -----
+  async function tabPeople(box, U) {
+    const cand = await rpc('dv_candidates', { p_unit: U.id });
+    const sel = h('select', { 'aria-label': 'Кого додати' }, h('option', { value: '', text: 'Оберіть людину…' }), ...cand.map((c) => h('option', { value: c.id, text: c.name })));
+    const role = h('select', { 'aria-label': 'Роль' }, h('option', { value: 'member', text: 'Учасник (звітує)' }), h('option', { value: 'head', text: 'Керівник' }));
+    const add = h('button', { class: 'pri', type: 'button', text: 'Додати' });
+    add.onclick = busy(add, async () => {
+      if (!sel.value) throw new Error('Оберіть людину');
+      await q(sb.from('dv_members').insert({ unit_id: U.id, user_id: sel.value, role: role.value }));
+      toast('Додано'); await U.reload();
+    });
+    const upd = async (m, patch) => { await q(sb.from('dv_members').update(patch).eq('unit_id', U.id).eq('user_id', m.user_id)); toast('Збережено'); await U.reload(); };
+    box.append(
+      h('div', { class: 'card' }, h('h3', { text: 'Додати до підрозділу' }), h('div', { class: 'row end' }, field('Людина', sel, 'grow'), field('Роль', role), add),
+        cand.length ? null : h('p', { class: 'muted', text: 'Усі активні користувачі системи вже в підрозділі.' })),
+      h('div', { class: 'card' }, h('h3', { text: 'Склад (' + U.people.length + ')' }),
+        h('ul', { class: 'plain' }, ...U.people.map((m) => {
+          const rs = h('select', { 'aria-label': 'Роль ' + m.name }, h('option', { value: 'member', selected: m.role === 'member', text: 'Учасник' }), h('option', { value: 'head', selected: m.role === 'head', text: 'Керівник' }));
+          rs.onchange = () => upd(m, { role: rs.value }).catch((e) => { toast('⚠ ' + errText(e), 6000); U.reload(); });
+          const tg = h('button', { class: 'sm', type: 'button', text: m.active ? 'Вимкнути' : 'Увімкнути' });
+          tg.onclick = busy(tg, () => upd(m, { active: !m.active }));
+          return h('li', { class: 'row' }, h('span', { class: 'grow', text: m.name }), m.active ? null : chip('вимкнено', 'amber'), rs, tg);
+        }))));
+  }
+
+  // ----- налаштування і категорії -----
+  async function tabSettings(box, U) {
+    const kv = U.kv;
+    const name = h('input', { type: 'text', maxlength: 120, value: S.unit.name, 'aria-label': 'Назва' });
+    const act = h('input', { type: 'checkbox', checked: S.unit.active });
+    const tm = (k, d) => h('input', { type: 'time', value: kv[k] || d });
+    const rem = tm('remind_time', '16:00'), ovr = tm('overdue_time', '09:00'), sum = tm('summary_time', '18:00');
+    const wd = (kv.work_days || '1,2,3,4,5').split(',');
+    const wds = [1, 2, 3, 4, 5, 6, 7].map((d) => h('label', { class: 'inl' }, h('input', { type: 'checkbox', value: d, checked: wd.indexOf(String(d)) >= 0 }), ' ' + DOWS[d]));
+    const off = h('textarea', { rows: 2, placeholder: 'РРРР-ММ-ДД, через кому або з нового рядка', 'aria-label': 'Вихідні дати' }); off.value = (kv.off_days || '').split(',').filter(Boolean).join(', ');
+    const back = h('input', { type: 'number', min: 0, max: 30, value: kv.back_days || '2' });
+    const req = h('input', { type: 'checkbox', checked: (kv.require_results || '1') === '1' });
+    const en = h('input', { type: 'checkbox', checked: (kv.enabled || '1') === '1' });
+    const save = h('button', { class: 'pri', type: 'button', text: 'Зберегти налаштування' });
+    save.onclick = busy(save, async () => {
+      const n = name.value.trim(); if (!n) throw new Error('Вкажіть назву');
+      const days = wds.map((l) => l.firstChild).filter((c) => c.checked).map((c) => c.value);
+      if (!days.length) throw new Error('Оберіть хоча б один робочий день');
+      const offs = off.value.split(/[\s,;]+/).filter(Boolean);
+      offs.forEach((d) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error('Вихідні дати — у форматі РРРР-ММ-ДД'); });
+      const bd = Number(back.value); if (!(bd >= 0 && bd <= 30)) throw new Error('Заднім числом: від 0 до 30 днів');
+      if (!rem.value || !ovr.value || !sum.value) throw new Error('Вкажіть час нагадувань');
+      await q(sb.from('dv_units').update({ name: n, active: act.checked }).eq('id', U.id));
+      const rows = [['remind_time', rem.value], ['overdue_time', ovr.value], ['summary_time', sum.value], ['work_days', days.join(',')], ['off_days', offs.join(',')], ['back_days', String(bd)], ['require_results', req.checked ? '1' : '0'], ['enabled', en.checked ? '1' : '0']]
+        .map((r) => ({ unit_id: U.id, key: r[0], value: r[1] }));
+      await q(sb.from('dv_settings').upsert(rows, { onConflict: 'unit_id,key' }));
+      const u = S.units.find((x) => x.id === U.id); if (u) { u.name = n; u.active = act.checked; }
+      S.unit = u || S.unit; toast('Збережено'); renderMain();
+    });
+    box.append(
+      h('div', { class: 'card' }, h('h3', { text: 'Підрозділ' }), field('Назва', name), h('label', { class: 'inl' }, act, ' Підрозділ активний')),
+      h('div', { class: 'card' }, h('h3', { text: 'Розклад' }),
+        h('div', { class: 'row' }, field('Нагадування', rem), field('Прострочені задачі', ovr), field('Зведення керівнику', sum)),
+        h('div', { class: 'field-block' }, h('span', { class: 'lbl', text: 'Робочі дні' }), h('div', { class: 'row' }, ...wds)),
+        field('Вихідні (святкові) дати', off), field('Скільки днів назад можна здати доповідь', back),
+        h('label', { class: 'inl' }, req, ' Вимагати результат по кожній задачі дня'), h('br'), h('label', { class: 'inl' }, en, ' Нагадування увімкнені')),
+      h('div', { class: 'card' }, save), catsCard(U));
+  }
+  function catsCard(U) {
+    const list = h('ul', { class: 'plain' });
+    const maxSort = U.cats.reduce((m, c) => Math.max(m, c.sort), 0);
+    const upd = async (c, patch) => { await q(sb.from('dv_categories').update(patch).eq('id', c.id)); toast('Збережено'); await U.reload(); };
+    U.cats.forEach((c, i) => {
+      const t = h('input', { type: 'text', maxlength: 120, value: c.title, 'aria-label': 'Назва категорії' });
+      t.onchange = () => { if (!t.value.trim()) { t.value = c.title; return; } upd(c, { title: t.value.trim() }).catch((e) => toast('⚠ ' + errText(e), 6000)); };
+      const blk = h('label', { class: 'inl' }, h('input', { type: 'checkbox', checked: c.is_block }), ' блок доповіді');
+      blk.firstChild.onchange = () => upd(c, { is_block: blk.firstChild.checked }).catch((e) => toast('⚠ ' + errText(e), 6000));
+      const sw = (o, txt) => { const b = h('button', { class: 'sm', type: 'button', text: txt, disabled: !o }); if (o) b.onclick = busy(b, async () => { await q(sb.from('dv_categories').update({ sort: o.sort }).eq('id', c.id)); await q(sb.from('dv_categories').update({ sort: c.sort }).eq('id', o.id)); await U.reload(); }); return b; };
+      const off = h('button', { class: 'sm', type: 'button', text: c.active ? 'В архів' : 'Повернути' }); off.onclick = busy(off, () => upd(c, { active: !c.active }));
+      list.append(h('li', { class: 'row' + (c.active ? '' : ' dim') }, t, blk, sw(U.cats[i - 1], '↑'), sw(U.cats[i + 1], '↓'), off));
+    });
+    const nt = h('input', { type: 'text', maxlength: 120, placeholder: 'Нова категорія', 'aria-label': 'Нова категорія' });
+    const nb = h('label', { class: 'inl' }, h('input', { type: 'checkbox', checked: true }), ' блок доповіді');
+    const nbtn = h('button', { class: 'pri', type: 'button', text: 'Додати' });
+    nbtn.onclick = busy(nbtn, async () => { if (!nt.value.trim()) throw new Error('Вкажіть назву'); await q(sb.from('dv_categories').insert({ unit_id: U.id, title: nt.value.trim(), is_block: nb.firstChild.checked, sort: maxSort + 1 })); toast('Додано'); await U.reload(); });
+    return h('div', { class: 'card' }, h('h3', { text: 'Категорії' }), h('p', { class: 'muted', text: '«Блок доповіді» — окреме поле тексту в доповіді дня; без позначки — лише мітка задачі. Видалення немає: категорію можна відправити в архів.' }),
+      U.cats.length ? list : h('p', { class: 'muted', text: 'Категорій ще немає.' }), h('div', { class: 'row end' }, nt, nb, nbtn));
+  }
+
+  // ----- задачі -----
+  async function tabTasks(box, U) {
+    const boss = isBoss();
+    const tasks = await q(sb.from('dv_tasks').select('*').eq('unit_id', U.id).order('date_from', { ascending: true }).order('id'));
+    const pn = {}; U.people.forEach((p) => { pn[p.user_id] = p.name; });
+    const cn = {}; U.cats.forEach((c) => { cn[c.id] = c.title; });
+    S.tf = S.tf || { status: 'active', who: '' };
+    const list = h('div');
+    const draw = () => {
+      list.textContent = '';
+      const rows = tasks.filter((t) => (!boss || t.status === S.tf.status) && (!boss || !S.tf.who || (S.tf.who === '_all' ? !t.assignee_id : t.assignee_id === S.tf.who)) && (boss || t.status !== 'closed'));
+      if (!rows.length) list.append(h('div', { class: 'card' }, h('p', { class: 'muted', text: 'Задач немає.' })));
+      rows.forEach((t) => list.append(taskItem(U, t, pn, cn, boss)));
+    };
+    const top = h('div', { class: 'card' });
+    const newBtn = h('button', { class: 'pri', type: 'button', text: boss ? '+ Нова задача' : '+ Моя задача' });
+    const formHost = h('div');
+    newBtn.onclick = () => { formHost.textContent = ''; formHost.append(boss ? taskForm(U, null, () => U.reload()) : ownForm(U)); };
+    if (boss) {
+      const st = h('select', { 'aria-label': 'Статус' }, ...[['active', 'Активні'], ['paused', 'На паузі'], ['closed', 'Закриті']].map((s) => h('option', { value: s[0], selected: S.tf.status === s[0], text: s[1] })));
+      const who = h('select', { 'aria-label': 'Виконавець' }, h('option', { value: '', text: 'Усі виконавці' }), h('option', { value: '_all', text: 'Задачі для всіх' }), ...U.people.map((p) => h('option', { value: p.user_id, selected: S.tf.who === p.user_id, text: p.name })));
+      st.onchange = () => { S.tf.status = st.value; draw(); }; who.onchange = () => { S.tf.who = who.value; draw(); };
+      top.append(h('div', { class: 'row end' }, field('Статус', st), field('Виконавець', who), h('span', { class: 'grow' }), newBtn));
+    } else top.append(h('div', { class: 'row end' }, h('p', { class: 'muted grow', text: 'Тут ваші задачі від керівника та власні.' }), newBtn));
+    box.append(top, formHost, list); draw();
+  }
+
+  function taskForm(U, t, done) {
+    const title = h('input', { type: 'text', maxlength: 200, value: t ? t.title : '', 'aria-label': 'Назва задачі' });
+    const desc = h('textarea', { rows: 3, maxlength: 1000, 'aria-label': 'Опис' }); desc.value = t ? t.description : '';
+    const cat = h('select', {}, h('option', { value: '', text: '— без категорії —' }), ...U.cats.filter((c) => c.active || (t && t.category_id === c.id)).map((c) => h('option', { value: c.id, selected: t && t.category_id === c.id, text: c.title })));
+    const pri = h('select', {}, ...PRI.map((p, i) => h('option', { value: i, selected: t && t.priority === i, text: p })));
+    const who = h('select', {}, h('option', { value: '', text: 'Усім учасникам' }), ...U.people.filter((p) => p.active && p.role === 'member' || (t && t.assignee_id === p.user_id)).map((p) => h('option', { value: p.user_id, selected: t && t.assignee_id === p.user_id, text: p.name })));
+    const rep = h('select', {}, ...[['none', 'Разово'], ['daily', 'Щодня (у робочі дні)'], ['weekly', 'Щотижня']].map((r) => h('option', { value: r[0], selected: t && t.repeat === r[0], text: r[1] })));
+    const dow = h('select', {}, ...[1, 2, 3, 4, 5, 6, 7].map((d) => h('option', { value: d, selected: t && t.repeat_dow === d, text: DOW[d] })));
+    const from = h('input', { type: 'date', value: t ? t.date_from : today() });
+    const to = h('input', { type: 'date', value: t && t.date_to ? t.date_to : '' });
+    const dowF = field('День тижня', dow);
+    const fromF = field('Дата', from), toF = field('Діє до (необов’язково)', to);
+    const sync2 = () => { dowF.hidden = rep.value !== 'weekly'; fromF.firstChild.textContent = rep.value === 'none' ? 'Дата' : 'Діє з'; toF.hidden = rep.value === 'none'; };
+    rep.onchange = sync2; sync2();
+    const ok = h('button', { class: 'pri', type: 'button', text: t ? 'Зберегти' : 'Створити' });
+    const card = h('div', { class: 'card' }, h('h3', { text: t ? 'Редагувати задачу' : 'Нова задача' }), field('Назва', title), field('Опис (до 1000 символів)', desc),
+      h('div', { class: 'row' }, field('Категорія', cat), field('Пріоритет', pri), field('Виконавець', who)),
+      h('div', { class: 'row' }, field('Повтор', rep), dowF, fromF, toF),
+      h('div', { class: 'row' }, h('button', { type: 'button', text: 'Скасувати', onclick: () => card.remove() }), ok));
+    ok.onclick = busy(ok, async () => {
+      if (!title.value.trim()) throw new Error('Вкажіть назву задачі');
+      if (!from.value) throw new Error('Вкажіть дату');
+      const row = { title: title.value.trim(), description: desc.value.trim(), category_id: cat.value ? Number(cat.value) : null, priority: Number(pri.value), assignee_id: who.value || null,
+        repeat: rep.value, repeat_dow: rep.value === 'weekly' ? Number(dow.value) : null, date_from: from.value, date_to: rep.value !== 'none' && to.value ? to.value : null };
+      if (t) await q(sb.from('dv_tasks').update(row).eq('id', t.id));
+      else await q(sb.from('dv_tasks').insert(Object.assign(row, { unit_id: U.id, kind: 'standing', created_by: S.me.id })));
+      toast(t ? 'Збережено' : 'Задачу створено'); await done();
+    });
+    return card;
+  }
+  function ownForm(U) {
+    const title = h('input', { type: 'text', maxlength: 200, 'aria-label': 'Назва задачі' });
+    const desc = h('textarea', { rows: 3, maxlength: 1000, 'aria-label': 'Опис' });
+    const date = h('input', { type: 'date', value: today() });
+    const ok = h('button', { class: 'pri', type: 'button', text: 'Додати' });
+    const card = h('div', { class: 'card' }, h('h3', { text: 'Моя задача' }), field('Назва', title), field('Опис (необов’язково)', desc), field('Дата', date),
+      h('div', { class: 'row' }, h('button', { type: 'button', text: 'Скасувати', onclick: () => card.remove() }), ok));
+    ok.onclick = busy(ok, async () => {
+      if (!title.value.trim()) throw new Error('Вкажіть назву задачі');
+      await rpc('dv_task_add_own', { p_unit: U.id, p_title: title.value, p_description: desc.value.trim(), p_date: date.value || today() });
+      toast('Додано'); await U.reload();
+    });
+    return card;
+  }
+
+  function taskItem(U, t, pn, cn, boss) {
+    const rep = t.repeat === 'none' ? 'разово' : t.repeat === 'daily' ? 'щодня' : 'щотижня (' + DOWS[t.repeat_dow] + ')';
+    const sumry = h('summary', { class: 'row' }, h('b', { class: 'grow', text: t.title }),
+      t.priority ? chip(PRI[t.priority], t.priority === 2 ? 'amber' : 'blue') : null, chip(rep), chip(fmt(t.date_from) + (t.date_to ? ' – ' + fmt(t.date_to) : '')),
+      boss ? chip(t.assignee_id ? (pn[t.assignee_id] || '—') : 'усі', 'green') : (t.kind === 'own' ? chip('моя') : null), t.status !== 'active' ? chip(t.status === 'paused' ? 'пауза' : 'закрита', 'amber') : null);
+    const det = h('details', { class: 'card task' }, sumry);
+    const inner = h('div', { class: 'task-in' });
+    det.append(inner);
+    let loaded = false;
+    det.addEventListener('toggle', async () => {
+      if (!det.open || loaded) return; loaded = true;
+      inner.textContent = '';
+      inner.append(h('p', { class: 'muted', text: [t.category_id ? 'Категорія: ' + (cn[t.category_id] || '—') : '', t.description].filter(Boolean).join(' · ') || 'Без опису.' }));
+      const acts = h('div', { class: 'row' }), host = h('div'), cm = h('div');
+      const mine = t.assignee_id === S.me.id;
+      const reload = () => U.reload();
+      if (boss) {
+        acts.append(h('button', { class: 'sm', type: 'button', text: 'Редагувати', onclick: () => { host.textContent = ''; host.append(taskForm(U, t, reload)); } }));
+        if (t.status === 'active') acts.append(stBtn(t, 'paused', 'Пауза', reload), stBtn(t, 'closed', 'Закрити', reload));
+        else acts.append(stBtn(t, 'active', 'Відновити', reload));
+        acts.append(h('button', { class: 'sm', type: 'button', text: 'Передати…', onclick: () => { host.textContent = ''; host.append(reassignForm(U, t, reload)); } }));
+      }
+      if (t.status === 'active' && t.repeat === 'none' && (boss || mine)) acts.append(h('button', { class: 'sm', type: 'button', text: 'Перенести…', onclick: () => { host.textContent = ''; host.append(moveForm(t, reload)); } }));
+      inner.append(acts, host, cm);
+      await drawComments(cm, t);
+    });
+    return det;
+  }
+  const stBtn = (t, st, txt, reload) => { const b = h('button', { class: 'sm', type: 'button', text: txt }); b.onclick = busy(b, async () => { await q(sb.from('dv_tasks').update({ status: st }).eq('id', t.id)); toast('Готово'); await reload(); }); return b; };
+  function moveForm(t, reload) {
+    const d = h('input', { type: 'date', value: t.date_from, 'aria-label': 'Нова дата' }), r = h('input', { type: 'text', maxlength: 300, placeholder: 'Причина (обовʼязково)', 'aria-label': 'Причина' });
+    const ok = h('button', { class: 'pri sm', type: 'button', text: 'Перенести' });
+    ok.onclick = busy(ok, async () => { await rpc('dv_task_move', { p_task: t.id, p_date: d.value, p_reason: r.value }); toast('Перенесено'); await reload(); });
+    return h('div', { class: 'row end sub' }, field('Нова дата', d), field('Причина', r, 'grow'), ok);
+  }
+  function reassignForm(U, t, reload) {
+    const who = h('select', { 'aria-label': 'Кому' }, h('option', { value: '', text: 'Усім учасникам' }), ...U.people.filter((p) => p.active && p.role === 'member').map((p) => h('option', { value: p.user_id, selected: p.user_id === t.assignee_id, text: p.name })));
+    const r = h('input', { type: 'text', maxlength: 300, placeholder: 'Причина (обовʼязково)', 'aria-label': 'Причина' });
+    const ok = h('button', { class: 'pri sm', type: 'button', text: 'Передати' });
+    ok.onclick = busy(ok, async () => { await rpc('dv_task_reassign', { p_task: t.id, p_assignee: who.value || null, p_reason: r.value }); toast('Передано'); await reload(); });
+    return h('div', { class: 'row end sub' }, field('Кому', who), field('Причина', r, 'grow'), ok);
+  }
+  async function drawComments(cm, t) {
+    cm.textContent = '';
+    const rows = await rpc('dv_task_comments', { p_task: t.id });
+    const inp = h('input', { type: 'text', maxlength: 2000, placeholder: 'Коментар…', 'aria-label': 'Коментар' });
+    const ok = h('button', { class: 'sm', type: 'button', text: 'Надіслати' });
+    ok.onclick = busy(ok, async () => { if (!inp.value.trim()) return; await q(sb.from('dv_comments').insert({ unit_id: t.unit_id, task_id: t.id, author_id: S.me.id, body: inp.value.trim() })); await drawComments(cm, t); });
+    cm.append(h('h4', { text: 'Коментарі і історія (' + rows.length + ')' }),
+      h('ul', { class: 'plain' }, ...rows.map((c) => h('li', {}, h('b', { text: c.author_name }), ' ', h('span', { class: 'muted', text: new Date(c.created_at).toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' }) }), h('div', { text: c.body })))),
+      h('div', { class: 'row' }, h('span', { class: 'grow' }, inp), ok));
   }
 
   // ---------- новий підрозділ ----------
