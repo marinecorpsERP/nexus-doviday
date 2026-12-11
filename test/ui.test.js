@@ -34,6 +34,7 @@ window.supabase = { createClient() {
   await p.fill('input[aria-label="Назва підрозділу"]', 'Тестова команда'); await p.selectOption('select[aria-label="Категорії"]', 'blocks10');
   await p.getByRole('button', { name: 'Створити' }).click(); await p.waitForTimeout(800);
   A(await p.locator('h2', { hasText: 'Тестова команда' }).first().isVisible(), 'підрозділ створено й відкрито');
+  await p.getByRole('tab', { name: 'Огляд' }).click(); await p.waitForTimeout(300);
   A((await p.locator('ul.plain li').count()) === 11, 'шаблон «10 блоків»: 11 категорій на екрані');
   A((await p.locator('body').innerText()).includes('Керівник'), 'роль «Керівник» показана');
   await p.screenshot({ path: '/tmp/dv_shell.png', fullPage: true });
