@@ -15,14 +15,18 @@ window.supabase = { createClient() {
       { id: 1, unit_id: 1, assignee_id: null, title: 'Щоденний звіт усім', description: '', category_id: 1, priority: 0, kind: 'standing', repeat: 'daily', repeat_dow: null, date_from: '2026-12-01', date_to: null, status: 'active' },
       { id: 2, unit_id: 1, assignee_id: 'U2', title: 'Підготувати список', description: 'до п’ятниці', category_id: null, priority: 1, kind: 'standing', repeat: 'none', repeat_dow: null, date_from: '2026-12-15', date_to: null, status: 'active' },
       { id: 3, unit_id: 1, assignee_id: 'U3', title: 'Чужа задача Б', description: '', category_id: null, priority: 0, kind: 'standing', repeat: 'none', repeat_dow: null, date_from: '2026-12-16', date_to: null, status: 'active' }],
+    dv_reports: [{ id: 1, unit_id: 1, user_id: 'U2', day: new Date(Date.now() - 864e5).toLocaleDateString('sv'), status: 'submitted', submitted_at: new Date().toISOString() }],
+    dv_report_blocks: [{ report_id: 1, category_id: 1, text: 'Зустрівся з ГО «Альфа»', links: ['https://example.org/x'] }],
+    dv_report_tasks: [{ report_id: 1, task_id: 2, result: 'done', note: null, moved_to: null }],
     dv_comments: [], seq: 10 };
+  const TD = () => new Date().toLocaleDateString('sv');
   const ok = (d) => Promise.resolve({ data: d, error: null }); const err = (m) => Promise.resolve({ data: null, error: { message: m } });
   const me = role === 'head' ? 'U1' : 'U2'; const isBoss = () => role === 'head'; const nm = (id) => (db.users.find((u) => u.id === id) || {}).name;
   const visible = (t) => isBoss() || t.assignee_id === me || (t.assignee_id === null && t.kind === 'standing');
-  const from = (name) => { const b = { f: [], op: 'select', ord: null, eq(k, v) { b.f.push([k, v]); return b; }, order(k, o) { if (!b.ord) b.ord = [k, !(o && o.ascending === false)]; return b; },
+  const from = (name) => { const b = { f: [], op: 'select', ord: null, eq(k, v) { b.f.push([k, v]); return b; }, gte(k, v) { b.f.push([k, v, 'gte']); return b; }, lte(k, v) { b.f.push([k, v, 'lte']); return b; }, limit() { return b; }, order(k, o) { if (!b.ord) b.ord = [k, !(o && o.ascending === false)]; return b; },
     select() { return b; }, insert(r) { b.op = 'insert'; b.pl = r; return b; }, update(p) { b.op = 'update'; b.pl = p; return b; }, upsert(r, o) { b.op = 'upsert'; b.pl = r; b.oc = o; return b; },
     then(res, rej) { return run().then(res, rej); } };
-    const run = () => { let rows = db[name]; const m = (r) => b.f.every(([k, v]) => r[k] === v);
+    const run = () => { let rows = db[name]; const m = (r) => b.f.every(([k, v, o]) => (o === 'gte' ? r[k] >= v : o === 'lte' ? r[k] <= v : r[k] === v));
       if (b.op === 'select') { let out = rows.filter(m); if (name === 'dv_tasks') out = out.filter(visible); if (b.ord) out = out.slice().sort((x, y) => (x[b.ord[0]] > y[b.ord[0]] ? 1 : -1) * (b.ord[1] ? 1 : -1)); return ok(out); }
       if (!isBoss() && name !== 'dv_comments') return err('RLS: немає прав');
       if (b.op === 'insert') { const arr = [].concat(b.pl); arr.forEach((r) => { const x = Object.assign({}, r); if (name !== 'dv_members' && x.id === undefined) x.id = ++db.seq; if (name === 'dv_categories' || name === 'dv_members') x.active = true; if (name === 'dv_tasks') { x.status = 'active'; x.repeat_dow = x.repeat === 'weekly' ? x.repeat_dow : null; } rows.push(x); }); return ok(null); }
@@ -40,6 +44,18 @@ window.supabase = { createClient() {
       if (n === 'dv_task_add_own') { db.dv_tasks.push({ id: ++db.seq, unit_id: a.p_unit, assignee_id: me, title: a.p_title, description: a.p_description, kind: 'own', repeat: 'none', priority: 0, date_from: a.p_date, status: 'active' }); return ok(db.seq); }
       if (n === 'dv_task_move') { if (!a.p_reason || a.p_reason.trim().length < 3) return err('Вкажіть причину перенесення'); const t = db.dv_tasks.find((x) => x.id === a.p_task); db.dv_comments.push({ id: ++db.seq, task_id: t.id, author_id: me, body: '↪ Перенесено з ' + t.date_from + ' на ' + a.p_date + '. Причина: ' + a.p_reason }); t.date_from = a.p_date; return ok(null); }
       if (n === 'dv_task_reassign') { if (!a.p_reason || a.p_reason.trim().length < 3) return err('Вкажіть причину передачі'); const t = db.dv_tasks.find((x) => x.id === a.p_task); db.dv_comments.push({ id: ++db.seq, task_id: t.id, author_id: me, body: '⇄ Передано → ' + (nm(a.p_assignee) || 'усім') + '. Причина: ' + a.p_reason }); t.assignee_id = a.p_assignee; return ok(null); }
+      if (n === 'dv_plan') { const rep = db.dv_reports.find((r) => r.user_id === a.p_user && r.day === a.p_day); const rt = rep ? db.dv_report_tasks.filter((x) => x.report_id === rep.id) : [];
+        return ok(db.dv_tasks.filter((t) => t.status === 'active' && (t.assignee_id === a.p_user || (t.assignee_id === null && t.kind === 'standing')) && t.date_from <= a.p_day && (t.repeat === 'daily' || t.date_from <= a.p_day && t.repeat === 'none' && !rt.some((x) => x.task_id === t.id && false)) && (t.repeat !== 'none' || t.date_from <= a.p_day))
+          .map((t) => { const x = rt.find((y) => y.task_id === t.id) || {}; return { task_id: t.id, title: t.title, description: t.description, category_id: t.category_id, priority: t.priority, repeat: t.repeat, overdue: t.repeat === 'none' && t.date_from < a.p_day, result: x.result || null, note: x.note || null, moved_to: x.moved_to || null }; })); }
+      if (n === 'dv_report_save') { let rep = db.dv_reports.find((r) => r.user_id === me && r.day === a.p_day); if (!rep) { rep = { id: ++db.seq, unit_id: a.p_unit, user_id: me, day: a.p_day, status: 'draft' }; db.dv_reports.push(rep); }
+        a.p_results.forEach((x) => { if (x.result !== 'done' && (x.note || '').trim().length < 3) throw 0; });
+        a.p_blocks.forEach((b) => { const ex = db.dv_report_blocks.find((x) => x.report_id === rep.id && x.category_id === b.category_id); if (ex) Object.assign(ex, { text: b.text, links: b.links }); else db.dv_report_blocks.push({ report_id: rep.id, category_id: b.category_id, text: b.text, links: b.links }); });
+        a.p_results.forEach((x) => { const ex = db.dv_report_tasks.find((y) => y.report_id === rep.id && y.task_id === x.task_id); if (ex) Object.assign(ex, x); else db.dv_report_tasks.push({ report_id: rep.id, task_id: x.task_id, result: x.result, note: x.note, moved_to: x.moved_to }); });
+        if (a.p_submit) { const need = db.dv_tasks.filter((t) => t.status === 'active' && (t.assignee_id === me || (t.assignee_id === null && t.kind === 'standing'))).filter((t) => t.date_from <= a.p_day).filter((t) => !db.dv_report_tasks.some((y) => y.report_id === rep.id && y.task_id === t.id)).length; if (need) return err('Вкажіть результат по всіх задачах дня (лишилось: ' + need + ')'); rep.status = 'submitted'; rep.submitted_at = new Date().toISOString(); }
+        return ok(rep.id); }
+      if (n === 'dv_report_comments') return ok(db.dv_comments.filter((c) => c.report_id === a.p_report).map((c) => ({ id: c.id, author_name: nm(c.author_id), body: c.body, created_at: '2026-12-11T10:00:00Z' })));
+      if (n === 'dv_report_history') return ok([]);
+      if (n === 'dv_analytics') return ok(db.dv_members.filter((m) => m.role === 'member').map((m) => ({ user_id: m.user_id, name: nm(m.user_id), active: m.active, submitted: db.dv_reports.filter((r) => r.user_id === m.user_id && r.status === 'submitted').length, late: 0, drafts: 0, done: 1, part: 0, undone: 0, moved: 0, blocks_filled: 1, expected: 5 })));
       return ok(null);
     }, from }; } };`;
 (async () => {
@@ -55,7 +71,16 @@ window.supabase = { createClient() {
   const tab = async (p, n) => { await p.getByRole('tab', { name: n }).click(); await p.waitForTimeout(350); };
   // ---- керівник ----
   let p = await open('head');
-  A((await p.getByRole('tab').allInnerTexts()).join('|') === 'Огляд|Задачі|Учасники|Налаштування', 'керівник бачить 4 вкладки');
+  A((await p.getByRole('tab').allInnerTexts()).join('|') === 'Журнал|Аналітика|Задачі|Учасники|Налаштування|Огляд', 'керівник бачить 6 вкладок, першою — журнал');
+  A((await p.locator('table.jt td button.cell').allInnerTexts()).some((x) => x.startsWith('✓')), 'журнал: клітинка «подано» ✓ (із позначкою запізнення)');
+  await p.locator('table.jt td button.cell', { hasText: '✓' }).first().click(); await p.waitForTimeout(500);
+  A((await p.locator('body').innerText()).includes('Зустрівся з ГО «Альфа»') && await p.getByRole('link', { name: 'https://example.org/x' }).isVisible(), 'керівник відкриває доповідь учасника: текст і посилання');
+  A((await p.locator('textarea[aria-label="Звіти"]').count()) === 0, 'керівник не може редагувати чужу доповідь');
+  await p.getByRole('textbox', { name: 'Коментар до доповіді' }).fill('Дякую'); await p.getByRole('button', { name: 'Надіслати' }).click(); await p.waitForTimeout(400);
+  A(await p.getByText('Дякую').isVisible(), 'керівник коментує доповідь');
+  await p.getByRole('button', { name: '← До журналу' }).click(); await p.waitForTimeout(300);
+  await tab(p, 'Аналітика');
+  A((await p.locator('table.jt tbody tr').count()) === 3 && (await p.locator('table.jt').innerText()).includes('Учасник А'), 'аналітика: рядки учасників + «Разом»');
   await tab(p, 'Налаштування');
   await p.locator('input[type=time]').first().fill('15:30'); await p.getByRole('button', { name: 'Зберегти налаштування' }).click(); await p.waitForTimeout(500);
   A((await p.evaluate(() => window.__db.dv_settings.find((s) => s.key === 'remind_time').value)) === '15:30', 'час нагадування з хвилинами збережено (15:30)');
@@ -91,7 +116,16 @@ window.supabase = { createClient() {
   await p.context().close();
   // ---- учасник ----
   p = await open('member');
-  A((await p.getByRole('tab').allInnerTexts()).join('|') === 'Огляд|Мої задачі', 'учасник бачить лише «Огляд» і «Мої задачі»');
+  A((await p.getByRole('tab').allInnerTexts()).join('|') === 'Доповідь|Журнал|Мої задачі|Огляд', 'учасник бачить «Доповідь», «Журнал», «Мої задачі», «Огляд»');
+  A(await p.getByRole('heading', { name: /Задачі дня/ }).isVisible(), 'учасник одразу бачить доповідь дня із задачами');
+  await p.getByRole('button', { name: 'Подати доповідь' }).click(); await p.waitForTimeout(400);
+  A(await p.getByText('Вкажіть результат по всіх задачах дня').isVisible(), 'здача без результатів відхилена');
+  for (const b of await p.getByRole('button', { name: 'Виконано', exact: true }).all()) await b.click();
+  await p.locator('summary', { hasText: 'Звіти' }).click(); await p.locator('textarea[aria-label="Звіти"]').fill('Мій текст'); await p.locator('textarea[aria-label="Посилання: Звіти"]').fill('https://example.org/me');
+  await p.getByRole('button', { name: 'Подати доповідь' }).click(); await p.waitForTimeout(500);
+  A(await p.getByText(/^Подано /).first().isVisible(), 'доповідь подано: статус «Подано»');
+  A((await p.evaluate(() => window.__db.dv_report_blocks.some((b) => b.text === 'Мій текст' && b.links[0] === 'https://example.org/me'))), 'текст і посилання збережені');
+  await tab(p, 'Журнал'); A((await p.locator('table.jt td button.cell').allInnerTexts()).some((x) => x.startsWith('✓')), 'у журналі учасника є ✓');
   await tab(p, 'Мої задачі');
   const txt = await p.locator('body').innerText();
   A(txt.includes('Підготувати список') && txt.includes('Щоденний звіт усім') && !txt.includes('Чужа задача Б'), 'учасник бачить своє й «для всіх», але не чуже');
