@@ -62,12 +62,12 @@
   const uaDays = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? ' день' : [2, 3, 4].indexOf(n % 10) >= 0 && [12, 13, 14].indexOf(n % 100) < 0 ? ' дні' : ' днів');
   const CAT_COL = ['#2D6A9F', '#17855C', '#B85C06', '#8A4FBF', '#C0392B', '#0B7C7C', '#8A7A00', '#4F5D75'];
   // кольорові гами: auto | deep | storm | wave | beret
-  const THEMES = [['auto', 'Авто', '#7CC0F0'], ['deep', 'Глибина', '#0E3A57'], ['storm', 'Шторм', '#07131C'], ['wave', 'Хвиля', '#0B6B6B'], ['beret', 'Берет', '#D7263D']];
-  function applyTheme(t) { const el = document.documentElement; if (!t || t === 'auto') el.removeAttribute('data-theme'); else el.setAttribute('data-theme', t); }
+  const THEMES = [['deep', 'Глибина (світла)', '#3C93C9'], ['wave', 'Хвиля', '#27A39A'], ['beret', 'Берет', '#D7263D'], ['storm', 'Шторм (темна)', '#07131C'], ['auto', 'Як на пристрої', '#8EA6B5']];
+  function applyTheme(t) { const el = document.documentElement; if (!t || t === 'deep') el.removeAttribute('data-theme'); else el.setAttribute('data-theme', t); }
   applyTheme(store.getItem('dv_theme'));
   function themeMenu() {
     const old = document.getElementById('thm'); if (old) { old.remove(); return; }
-    const cur = store.getItem('dv_theme') || 'auto';
+    const cur = store.getItem('dv_theme') || 'deep';
     const box = h('div', { id: 'thm', class: 'card', style: 'position:fixed;top:3.6rem;right:.7rem;z-index:40;min-width:13rem' }, h('h4', { text: 'Колірна гама' }),
       h('div', { class: 'pal' }, ...THEMES.map((t) => h('button', { type: 'button', class: 'sm' + (cur === t[0] ? ' pri' : ''), onclick: () => { store.setItem('dv_theme', t[0]); applyTheme(t[0]); box.remove(); } }, h('span', { class: 'sw', style: 'background:' + t[2] }), t[1]))));
     document.body.append(box);

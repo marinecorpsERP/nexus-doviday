@@ -1,18 +1,18 @@
 /* «Доповіді» — вахтовий журнал. Тема: морська піхота (тільник, глибина, сигнальні кольори). */
 :root {
-  --bg:#E8F0F4; --surface:#fff; --surface2:#F2F6F9; --ink:#0E2433; --muted:#566C7A; --line:#D2DEE6;
-  --brand:#0E3A57; --brand-ink:#fff; --link:#145B88; --accent:#F5B700; --accent-ink:#0E2433;
+  --bg:#F4F9FC; --surface:#fff; --surface2:#EEF5FA; --ink:#0E2433; --muted:#566C7A; --line:#D2DEE6;
+  --brand:#1F6AA5; --brand-ink:#fff; --link:#145B88; --hero:linear-gradient(135deg,#2A78B4,#3C93C9); --accent:#F5B700; --accent-ink:#0E2433;
   --sa:#2D6A9F; --sb:#fff; --ok:#17855C; --ok-bg:#DFF3EA; --warn:#B85C06; --warn-bg:#FCE9D2; --bad:#B8322F; --bad-bg:#FADFDD; --info-bg:#DCEAF5;
   --shadow:0 1px 2px rgba(14,36,51,.06), 0 8px 24px -12px rgba(14,36,51,.18); --r:16px; --r2:10px;
   --fd:'Oswald','Arial Narrow',system-ui,sans-serif; --fb:'Fira Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   color-scheme: light;
 }
-:root[data-theme="storm"] { --bg:#07131C; --surface:#0F2231; --surface2:#14303F; --ink:#E6F0F6; --muted:#8EA6B5; --line:#21404F; --brand:#2D6A9F; --brand-ink:#fff; --link:#7CC0F0; --accent:#FFC93A; --accent-ink:#07131C;
+:root[data-theme="storm"] { --hero:#2D6A9F; --bg:#07131C; --surface:#0F2231; --surface2:#14303F; --ink:#E6F0F6; --muted:#8EA6B5; --line:#21404F; --brand:#2D6A9F; --brand-ink:#fff; --link:#7CC0F0; --accent:#FFC93A; --accent-ink:#07131C;
   --sa:#2D6A9F; --sb:#0F2231; --ok:#3CCB93; --ok-bg:#12382C; --warn:#F29A4A; --warn-bg:#3B2A14; --bad:#FF8A84; --bad-bg:#3E1D1D; --info-bg:#12324A; --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 28px -14px rgba(0,0,0,.7); color-scheme: dark; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --bg:#07131C; --surface:#0F2231; --surface2:#14303F; --ink:#E6F0F6; --muted:#8EA6B5; --line:#21404F; --brand:#2D6A9F; --brand-ink:#fff; --link:#7CC0F0; --accent:#FFC93A; --accent-ink:#07131C;
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --hero:#2D6A9F; --bg:#07131C; --surface:#0F2231; --surface2:#14303F; --ink:#E6F0F6; --muted:#8EA6B5; --line:#21404F; --brand:#2D6A9F; --brand-ink:#fff; --link:#7CC0F0; --accent:#FFC93A; --accent-ink:#07131C;
   --sa:#2D6A9F; --sb:#0F2231; --ok:#3CCB93; --ok-bg:#12382C; --warn:#F29A4A; --warn-bg:#3B2A14; --bad:#FF8A84; --bad-bg:#3E1D1D; --info-bg:#12324A; --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 28px -14px rgba(0,0,0,.7); color-scheme: dark; } }
-:root[data-theme="wave"] { --bg:#E3F3F0; --ink:#0B2B2B; --muted:#4E6F6D; --line:#C6E0DC; --brand:#0B6B6B; --link:#0B6B6B; --accent:#FF9F1C; --accent-ink:#0B2B2B; --sa:#0B7C7C; --surface2:#EFF9F7; --info-bg:#D3EEEA; }
-:root[data-theme="beret"] { --bg:#EDEDEF; --surface2:#F5F5F6; --ink:#141418; --muted:#5E5E68; --line:#D9D9DE; --brand:#1A1A1F; --link:#B01E32; --accent:#D7263D; --accent-ink:#fff; --sa:#1A1A1F; --sb:#fff; --info-bg:#E4E4E8; }
+:root[data-theme="wave"] { --hero:linear-gradient(135deg,#0C8585,#27A39A); --bg:#EEF9F6; --ink:#0B2B2B; --muted:#4E6F6D; --line:#C6E0DC; --brand:#0C7C7C; --link:#0B6B6B; --accent:#FF9F1C; --accent-ink:#0B2B2B; --sa:#0B7C7C; --surface2:#EFF9F7; --info-bg:#D3EEEA; }
+:root[data-theme="beret"] { --hero:#1A1A1F; --bg:#F3F3F5; --surface2:#F5F5F6; --ink:#141418; --muted:#5E5E68; --line:#D9D9DE; --brand:#1A1A1F; --link:#B01E32; --accent:#D7263D; --accent-ink:#fff; --sa:#1A1A1F; --sb:#fff; --info-bg:#E4E4E8; }
 * { box-sizing:border-box; }
 html { -webkit-text-size-adjust:100%; }
 body { margin:0; font:16px/1.5 var(--fb); color:var(--ink); background:var(--bg); }
@@ -67,7 +67,7 @@ label.inl { display:inline-flex; gap:.4rem; align-items:center; margin:0 .8rem .
 }
 ul.plain { list-style:none; padding:0; margin:0; } ul.plain li { padding:.5rem 0; border-bottom:1px solid var(--line); } ul.plain li:last-child { border-bottom:0; } li.dim { opacity:.55; } li.row input[type=text] { flex:1 1 12rem; }
 /* «Сьогодні» */
-.hero { position:relative; overflow:hidden; background:var(--brand); color:var(--brand-ink); border:0; padding:1.1rem 1.2rem 1.4rem; }
+.hero { position:relative; overflow:hidden; background:var(--hero,var(--brand)); color:var(--brand-ink); border:0; padding:1.1rem 1.2rem 1.4rem; }
 .hero .stripe { position:absolute; left:0; right:0; bottom:0; opacity:.5; }
 .hero h2 { font-size:2.1rem; margin:0; letter-spacing:.02em; } .hero .greet { opacity:.85; margin:0 0 .1rem; } .hero .big { font-family:var(--fd); font-size:1.15rem; opacity:.9; }
 .prog { margin:.8rem 0 .2rem; height:14px; border-radius:7px; background:rgba(255,255,255,.22); overflow:hidden; } .prog i { display:block; height:100%; width:0; border-radius:7px; background:repeating-linear-gradient(90deg,var(--accent) 0 14px,#fff 14px 28px); transition:width .5s cubic-bezier(.2,.8,.2,1); }
