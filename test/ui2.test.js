@@ -72,15 +72,15 @@ window.supabase = { createClient() {
   // ---- керівник ----
   let p = await open('head');
   A((await p.getByRole('tab').allInnerTexts()).join('|') === 'Журнал|Аналітика|Задачі|Учасники|Налаштування|Огляд', 'керівник бачить 6 вкладок, першою — журнал');
-  A((await p.locator('table.jt td button.cell').allInnerTexts()).some((x) => x.startsWith('✓')), 'журнал: клітинка «подано» ✓ (із позначкою запізнення)');
-  await p.locator('table.jt td button.cell', { hasText: '✓' }).first().click(); await p.waitForTimeout(500);
+  A((await p.locator('table.jt button.cell.ok, table.jt button.cell.late').count()) > 0, 'журнал: є клітинка «подано»');
+  await p.locator('table.jt button.cell.ok, table.jt button.cell.late').first().click(); await p.waitForTimeout(500);
   A((await p.locator('body').innerText()).includes('Зустрівся з ГО «Альфа»') && await p.getByRole('link', { name: 'https://example.org/x' }).isVisible(), 'керівник відкриває доповідь учасника: текст і посилання');
   A((await p.locator('textarea[aria-label="Звіти"]').count()) === 0, 'керівник не може редагувати чужу доповідь');
   await p.getByRole('textbox', { name: 'Коментар до доповіді' }).fill('Дякую'); await p.getByRole('button', { name: 'Надіслати' }).click(); await p.waitForTimeout(400);
   A(await p.getByText('Дякую').isVisible(), 'керівник коментує доповідь');
-  await p.getByRole('button', { name: '← До журналу' }).click(); await p.waitForTimeout(300);
+  await p.getByRole('button', { name: 'До журналу' }).click(); await p.waitForTimeout(300);
   await tab(p, 'Аналітика');
-  A((await p.locator('table.jt tbody tr').count()) === 3 && (await p.locator('table.jt').innerText()).includes('Учасник А'), 'аналітика: рядки учасників + «Разом»');
+  A((await p.locator('.mem').count()) === 2 && (await p.locator('.kpi .k').count()) === 4 && (await p.locator('body').innerText()).includes('Учасник А'), 'аналітика: 4 показники + картка кожного учасника');
   await tab(p, 'Налаштування');
   await p.locator('input[type=time]').first().fill('15:30'); await p.getByRole('button', { name: 'Зберегти налаштування' }).click(); await p.waitForTimeout(500);
   A((await p.evaluate(() => window.__db.dv_settings.find((s) => s.key === 'remind_time').value)) === '15:30', 'час нагадування з хвилинами збережено (15:30)');
@@ -96,7 +96,7 @@ window.supabase = { createClient() {
   A(await p.getByText('має лишитися хоча б один керівник').isVisible(), 'останнього керівника вимкнути не можна');
   await tab(p, 'Задачі');
   A((await p.locator('details.task').count()) === 3, 'керівник бачить усі 3 активні задачі');
-  await p.getByRole('button', { name: '+ Нова задача' }).click();
+  await p.getByRole('button', { name: 'Нова задача' }).click();
   await p.fill('input[aria-label="Назва задачі"]', 'Щотижнева планерка'); await p.locator('select').filter({ hasText: 'Разово' }).selectOption('weekly');
   A(await p.getByText('День тижня').isVisible(), 'для щотижневого повтору з’являється вибір дня');
   await p.getByRole('button', { name: 'Створити' }).click(); await p.waitForTimeout(500);
@@ -123,14 +123,14 @@ window.supabase = { createClient() {
   for (const b of await p.getByRole('button', { name: 'Виконано', exact: true }).all()) await b.click();
   await p.locator('summary', { hasText: 'Звіти' }).click(); await p.locator('textarea[aria-label="Звіти"]').fill('Мій текст'); await p.locator('textarea[aria-label="Посилання: Звіти"]').fill('https://example.org/me');
   await p.getByRole('button', { name: 'Подати доповідь' }).click(); await p.waitForTimeout(500);
-  A(await p.getByText(/^Подано /).first().isVisible(), 'доповідь подано: статус «Подано»');
+  A((await p.locator('.stamp').innerText()).includes('Подано'), 'доповідь подано: печатка «Подано»');
   A((await p.evaluate(() => window.__db.dv_report_blocks.some((b) => b.text === 'Мій текст' && b.links[0] === 'https://example.org/me'))), 'текст і посилання збережені');
-  await tab(p, 'Журнал'); A((await p.locator('table.jt td button.cell').allInnerTexts()).some((x) => x.startsWith('✓')), 'у журналі учасника є ✓');
+  await tab(p, 'Журнал'); A((await p.locator('table.jt button.cell.ok, table.jt button.cell.late').count()) > 0, 'у журналі учасника є поданий день');
   await tab(p, 'Мої задачі');
   const txt = await p.locator('body').innerText();
   A(txt.includes('Підготувати список') && txt.includes('Щоденний звіт усім') && !txt.includes('Чужа задача Б'), 'учасник бачить своє й «для всіх», але не чуже');
-  A(!txt.includes('+ Нова задача') && txt.includes('+ Моя задача'), 'учасник не створює задачі іншим');
-  await p.getByRole('button', { name: '+ Моя задача' }).click(); await p.fill('input[aria-label="Назва задачі"]', 'Моя справа'); await p.getByRole('button', { name: 'Додати', exact: true }).click(); await p.waitForTimeout(500);
+  A(!(await p.getByRole('button', { name: 'Нова задача' }).count()) && (await p.getByRole('button', { name: 'Моя задача' }).count()) === 1, 'учасник не створює задачі іншим');
+  await p.getByRole('button', { name: 'Моя задача' }).click(); await p.fill('input[aria-label="Назва задачі"]', 'Моя справа'); await p.getByRole('button', { name: 'Додати', exact: true }).click(); await p.waitForTimeout(500);
   A(await p.getByText('Моя справа').isVisible(), 'власну задачу додано');
   await p.locator('details.task', { hasText: 'Підготувати список' }).locator('summary').click(); await p.waitForTimeout(400);
   A(!(await p.getByRole('button', { name: 'Редагувати' }).count()), 'учасник не бачить «Редагувати»');

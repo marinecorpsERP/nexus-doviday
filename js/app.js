@@ -33,6 +33,47 @@
   function toast(t, ms) { const d = h('div', { class: 'toast', role: 'status', text: t }); document.body.appendChild(d); setTimeout(() => d.remove(), ms || 3000); }
   const field = (label, ctl, cls) => h('label', { class: 'f ' + (cls || '') }, h('span', { text: label }), ctl);
   const chip = (t, k) => h('span', { class: 'chip ' + (k || ''), text: t });
+  // ---------- іконки (вбудовані, без залежностей) ----------
+  const IC = {
+    anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8.5 11h7M5 13c.5 4 3.4 8 7 8s6.5-4 7-8"/>',
+    book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h13M9 7h6"/>',
+    bars: '<path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/>',
+    tasks: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.5 5.2"/>',
+    sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+    compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+    pen: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    half: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 1 0-17z" fill="currentColor"/>',
+    x: '<path d="m6 6 12 12M18 6 6 18"/>',
+    fwd: '<path d="M4 12h14M13 6l6 6-6 6"/>',
+    palette: '<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/>',
+    flame: '<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.3 1 2 2 2 0-3-1-5 1-8z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    back: '<path d="M20 12H6M11 6l-6 6 6 6"/>',
+    logout: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>',
+    wave: '<path d="M2 12c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3M2 18c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3"/>'
+  };
+  function ico(n, cls) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i' + (cls ? ' ' + cls : '')); s.setAttribute('aria-hidden', 'true'); s.innerHTML = IC[n] || ''; return s; }
+  const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  const uaDays = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? ' день' : [2, 3, 4].indexOf(n % 10) >= 0 && [12, 13, 14].indexOf(n % 100) < 0 ? ' дні' : ' днів');
+  const CAT_COL = ['#2D6A9F', '#17855C', '#B85C06', '#8A4FBF', '#C0392B', '#0B7C7C', '#8A7A00', '#4F5D75'];
+  // кольорові гами: auto | deep | storm | wave | beret
+  const THEMES = [['auto', 'Авто', '#7CC0F0'], ['deep', 'Глибина', '#0E3A57'], ['storm', 'Шторм', '#07131C'], ['wave', 'Хвиля', '#0B6B6B'], ['beret', 'Берет', '#D7263D']];
+  function applyTheme(t) { const el = document.documentElement; if (!t || t === 'auto') el.removeAttribute('data-theme'); else el.setAttribute('data-theme', t); }
+  applyTheme(store.getItem('dv_theme'));
+  function themeMenu() {
+    const old = document.getElementById('thm'); if (old) { old.remove(); return; }
+    const cur = store.getItem('dv_theme') || 'auto';
+    const box = h('div', { id: 'thm', class: 'card', style: 'position:fixed;top:3.6rem;right:.7rem;z-index:40;min-width:13rem' }, h('h4', { text: 'Колірна гама' }),
+      h('div', { class: 'pal' }, ...THEMES.map((t) => h('button', { type: 'button', class: 'sm' + (cur === t[0] ? ' pri' : ''), onclick: () => { store.setItem('dv_theme', t[0]); applyTheme(t[0]); box.remove(); } }, h('span', { class: 'sw', style: 'background:' + t[2] }), t[1]))));
+    document.body.append(box);
+  }
+  const emptyArt = (title, text, action) => h('div', { class: 'card empty' }, ico('wave', 'art'), h('h3', { text: title }), h('p', { class: 'muted', text: text }), action || null);
+
   const ROLE = { admin: 'Адміністратор', head: 'Керівник', member: 'Учасник' };
   async function rpc(name, args) { const r = await sb.rpc(name, args || {}); if (r.error) throw r.error; return r.data; }
   async function q(builder) { const r = await builder; if (r.error) throw r.error; return r.data; }
@@ -40,30 +81,27 @@
 
   // ---------- вхід ----------
   function renderLogin(msg) {
+    const shell = (...kids) => view(h('div', { class: 'login card' }, h('div', { class: 'stripe thick' }), h('div', { class: 'in' }, h('div', { class: 'logo-big' }, ico('anchor')), h('h1', { text: 'Доповіді' }), ...kids)));
     if (EMBED) {
-      view(h('div', { class: 'login card' },
-        h('h1', { text: '📑 Доповіді' }),
-        h('p', { class: 'err', text: msg || 'Не вдалося увійти автоматично.' }),
-        h('p', { class: 'muted', text: 'Оновіть сторінку ERP. Якщо не допомагає — відкрийте Доповіді в окремій вкладці.' }),
-        h('a', { class: 'btn', href: location.origin + location.pathname, target: '_blank', rel: 'noopener', text: 'Відкрити в новій вкладці' })));
+      shell(h('p', { class: 'err', text: msg || 'Не вдалося увійти автоматично.' }), h('p', { class: 'muted', text: 'Оновіть сторінку ERP. Якщо не допомагає — відкрийте «Доповіді» в окремій вкладці.' }),
+        h('a', { class: 'btn', href: location.origin + location.pathname, target: '_blank', rel: 'noopener', text: 'Відкрити в новій вкладці' }));
       return;
     }
-    view(h('div', { class: 'login card' },
-      h('h1', { text: '📑 Доповіді' }),
-      h('p', { class: 'muted', text: 'Вхід лише для користувачів системи. Використовуйте робочу пошту Google.' }),
-      msg ? h('p', { class: 'err', text: msg }) : null,
+    shell(h('p', { class: 'muted', text: 'Щоденна доповідь за хвилини. Вхід — робочою поштою Google.' }), msg ? h('p', { class: 'err', text: msg }) : null,
       h('button', { class: 'pri', type: 'button', text: 'Увійти через Google', onclick: async (e) => {
         e.target.disabled = true;
         const r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
         if (r.error) { e.target.disabled = false; toast('⚠ ' + errText(r.error), 6000); }
-      } })));
+      } }));
   }
   async function signOut() { await sb.auth.signOut(); S.session = S.me = null; S.units = []; S.unit = null; renderLogin(); }
 
   // ---------- каркас ----------
   function top() {
-    return h('div', { class: 'top' }, h('b', { text: '📑 Доповіді' }),
-      h('div', { class: 'row' }, h('span', { class: 'muted', text: S.me ? S.me.name : '' }), EMBED ? null : h('button', { class: 'sm', type: 'button', text: 'Вийти', onclick: signOut })));
+    return h('div', { class: 'top' }, h('div', { class: 'top-in' }, h('div', { class: 'brand' }, h('span', { class: 'logo' }, ico('anchor')), 'Доповіді'),
+      h('div', { class: 'who' }, h('button', { class: 'ico sm', type: 'button', 'aria-label': 'Колірна гама', title: 'Колірна гама', onclick: themeMenu }, ico('palette')),
+        S.me ? h('span', { class: 'ava', 'aria-hidden': 'true', text: initials(S.me.name) }) : null, S.me ? h('span', { class: 'nm', text: S.me.name }) : null,
+        EMBED ? null : h('button', { class: 'ico sm', type: 'button', 'aria-label': 'Вийти', title: 'Вийти', onclick: signOut }, ico('logout')))), h('div', { class: 'stripe' }));
   }
   async function boot() {
     const me = await rpc('dv_me');
@@ -75,9 +113,10 @@
   function renderMain() {
     const sel = h('select', { 'aria-label': 'Підрозділ', onchange: (e) => { S.unit = S.units.find((u) => String(u.id) === e.target.value); S.tab = null; S.open = null; renderMain(); } },
       ...S.units.map((u) => h('option', { value: u.id, selected: S.unit && u.id === S.unit.id, text: u.name + (u.active ? '' : ' (вимкнено)') })));
-    const head = h('div', { class: 'card' }, h('div', { class: 'row end' },
-      S.units.length ? field('Підрозділ', sel, 'grow') : h('p', { class: 'muted grow', text: S.me.can_create ? 'У вас ще немає підрозділів. Створіть перший.' : 'Вас ще не додано до жодного підрозділу. Зверніться до адміністратора.' }),
-      S.me.can_create ? h('button', { class: 'pri', type: 'button', text: '+ Новий підрозділ', onclick: renderNewUnit }) : null));
+    const head = h('div', { class: 'row', style: 'margin:.2rem 0 .8rem' },
+      S.units.length ? h('label', { class: 'grow', style: 'min-width:12rem' }, h('span', { class: 'sr', text: 'Підрозділ' }), sel) : h('p', { class: 'muted grow', text: S.me.can_create ? 'У вас ще немає підрозділів. Створіть перший.' : 'Вас ще не додано до жодного підрозділу. Зверніться до адміністратора.' }),
+      S.unit ? chip(ROLE[S.unit.role] || S.unit.role, 'blue') : null, S.unit && !S.unit.active ? chip('Вимкнено', 'amber') : null,
+      S.me.can_create ? h('button', { class: 'pri sm', type: 'button', onclick: renderNewUnit }, ico('plus'), 'Новий підрозділ') : null);
     const body = h('div', { id: 'body' });
     view(top(), h('div', { class: 'wrap' }, head, S.unit ? body : null));
     if (S.unit) renderUnit(body).catch((e) => { body.textContent = ''; body.append(h('p', { class: 'err', text: errText(e) })); });
@@ -92,6 +131,7 @@
   const isBoss = () => S.unit && (S.unit.role === 'admin' || S.unit.role === 'head');
   const busy = (btn, fn) => async () => { btn.disabled = true; try { await fn(); } catch (e) { toast('⚠ ' + errText(e), 6000); } finally { btn.disabled = false; } };
 
+  const TABICO = { report: 'pen', journal: 'book', analytics: 'bars', tasks: 'tasks', people: 'users', settings: 'sliders', overview: 'compass' };
   async function renderUnit(body) {
     const id = S.unit.id;
     const [cats, sets, people] = await Promise.all([
@@ -106,8 +146,7 @@
     const box = h('div');
     body.textContent = '';
     body.append(
-      h('div', { class: 'card' }, h('h2', { text: S.unit.name }), h('div', { class: 'row' }, chip(ROLE[S.unit.role] || S.unit.role, 'blue'), S.unit.active ? chip('Активний', 'green') : chip('Вимкнено', 'amber'))),
-      h('div', { class: 'tabs', role: 'tablist' }, ...tabs.map((t) => h('button', { class: 'tab' + (S.tab === t[0] ? ' on' : ''), type: 'button', role: 'tab', text: t[1], onclick: () => { S.tab = t[0]; S.open = null; U.reload().catch((e) => toast('⚠ ' + errText(e), 6000)); } }))),
+      h('div', { class: 'tabs', role: 'tablist' }, ...tabs.map((t) => h('button', { class: 'tab' + (S.tab === t[0] ? ' on' : ''), type: 'button', role: 'tab', onclick: () => { S.tab = t[0]; S.open = null; U.reload().catch((e) => toast('⚠ ' + errText(e), 6000)); } }, ico(TABICO[t[0]]), h('span', { text: t[1] })))),
       box);
     const fn = { overview: tabOverview, tasks: tabTasks, people: tabPeople, settings: tabSettings, report: tabReport, journal: tabJournal, analytics: tabAnalytics }[S.tab];
     await fn(box, U);
@@ -140,9 +179,10 @@
     const mine = userId === S.me.id;
     const inWindow = day <= today() && day >= addDays(today(), -backDays(U)) && S.unit.active;
     const editable = mine && inWindow && S.unit.role === 'member';
-    const [plan, reps] = await Promise.all([
+    const [plan, reps, hist] = await Promise.all([
       rpc('dv_plan', { p_unit: U.id, p_user: userId, p_day: day }),
-      q(sb.from('dv_reports').select('id,status,submitted_at').eq('unit_id', U.id).eq('user_id', userId).eq('day', day))]);
+      q(sb.from('dv_reports').select('id,status,submitted_at').eq('unit_id', U.id).eq('user_id', userId).eq('day', day)),
+      mine ? q(sb.from('dv_reports').select('day,status').eq('unit_id', U.id).eq('user_id', userId).gte('day', addDays(today(), -70)).limit(200)) : Promise.resolve([])]);
     const rep = reps[0];
     const saved = rep ? await q(sb.from('dv_report_blocks').select('category_id,text,links').eq('report_id', rep.id)) : [];
     const bmap = {}; saved.forEach((b) => { bmap[b.category_id] = b; });
@@ -150,65 +190,95 @@
     const st = {}; plan.forEach((p) => { st[p.task_id] = { result: p.result || '', note: p.note || '', moved_to: p.moved_to || '' }; });
     const again = () => reportView(box, U, userId, day, opts);
 
+    // локальна чернетка: текст не губиться, якщо вкладку закрили до збереження
+    const lk = 'dvd|' + U.id + '|' + userId + '|' + day; let restored = false;
+    if (editable && (!rep || rep.status === 'draft')) {
+      try {
+        const loc = JSON.parse(store.getItem(lk) || 'null');
+        if (loc) {
+          (loc.blocks || []).forEach((b) => { if (b.text || (b.links || []).length) { bmap[b.category_id] = { category_id: b.category_id, text: b.text, links: b.links }; restored = true; } });
+          (loc.results || []).forEach((r) => { if (st[r.task_id] && !st[r.task_id].result) { st[r.task_id] = { result: r.result, note: r.note || '', moved_to: r.moved_to || '' }; restored = true; } });
+        }
+      } catch (e) { /* ignore */ }
+    }
+
     // шапка
-    const head = h('div', { class: 'card' });
-    const row = h('div', { class: 'row end' });
-    if (opts.onBack) row.append(h('button', { type: 'button', text: '← До журналу', onclick: opts.onBack }));
-    row.append(h('b', { class: 'grow', text: (mine ? 'Моя доповідь' : 'Доповідь: ' + (pn[userId] || '')) + ' · ' + fmt(day) + ' (' + DOWS[isoDow(day)] + ')' }));
-    row.append(rep ? (rep.status === 'submitted' ? chip('Подано ' + new Date(rep.submitted_at).toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' }), 'green') : chip('Чернетка', 'amber')) : chip('Не подано'));
-    head.append(row);
+    let streak = 0;
+    if (mine) { const sub = {}; hist.forEach((r) => { if (r.status === 'submitted') sub[r.day] = 1; }); let d = sub[today()] ? today() : addDays(today(), -1); for (let i = 0; i < 70; i++) { if (!isWork(U.kv, d)) { d = addDays(d, -1); continue; } if (sub[d]) { streak++; d = addDays(d, -1); } else break; } }
+    const statusChip = rep ? (rep.status === 'submitted' ? chip('Подано ' + new Date(rep.submitted_at).toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' }), 'green') : chip('Чернетка', 'amber')) : chip('Не подано');
+    const prog = h('i'); const progTxt = h('span', { class: 'big' });
+    const updProg = () => { const n = plan.filter((p) => st[p.task_id].result).length; prog.style.width = (plan.length ? Math.round((n / plan.length) * 100) : (rep && rep.status === 'submitted' ? 100 : 0)) + '%'; progTxt.textContent = plan.length ? n + ' з ' + plan.length + ' задач має результат' : 'Задач на цей день немає'; };
+    const dstr = new Date(day + 'T00:00:00').toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
+    if (mine) {
+      const hr = new Date().getHours(); const greet = day !== today() ? 'Доповідь за день' : hr < 5 ? 'Доброї ночі' : hr < 12 ? 'Доброго ранку' : hr < 18 ? 'Доброго дня' : 'Доброго вечора';
+      const submitted = rep && rep.status === 'submitted';
+      const hero = h('div', { class: 'card hero' },
+        h('p', { class: 'greet', text: greet }), h('div', { class: 'row' }, h('h2', { class: 'grow', text: dstr }), submitted ? h('span', { class: 'stamp' + (S.justSubmitted ? ' pop' : '') }, ico('check'), 'Подано') : null),
+        h('div', { class: 'prog', 'aria-hidden': 'true' }, prog), h('div', { class: 'row' }, progTxt, h('span', { class: 'grow' }), streak ? h('span', { class: 'streak', title: 'Робочих днів поспіль із поданою доповіддю' }, ico('flame'), 'Серія ' + uaDays(streak)) : null), h('div', { class: 'stripe' }));
+      S.justSubmitted = false;
+      box.append(hero);
+    } else {
+      const head = h('div', { class: 'card' }, h('div', { class: 'row end' }, opts.onBack ? h('button', { type: 'button', onclick: opts.onBack }, ico('back'), 'До журналу') : null,
+        h('b', { class: 'grow', text: 'Доповідь: ' + (pn[userId] || '') + ', ' + dstr }), statusChip));
+      box.append(head);
+    }
     if (opts.nav && editable) {
       const mn = addDays(today(), -backDays(U));
       const dt = h('input', { type: 'date', value: day, min: mn, max: today(), 'aria-label': 'Дата доповіді' });
       dt.onchange = () => { if (dt.value >= mn && dt.value <= today()) opts.nav(dt.value); };
-      head.append(h('div', { class: 'row sub' }, h('button', { class: 'sm', type: 'button', text: '←', disabled: day <= mn, onclick: () => opts.nav(addDays(day, -1)) }), dt,
-        h('button', { class: 'sm', type: 'button', text: '→', disabled: day >= today(), onclick: () => opts.nav(addDays(day, 1)) }),
-        h('span', { class: 'muted', text: 'Здати можна за останні ' + backDays(U) + ' дн.' })));
+      box.append(h('div', { class: 'row sub' }, h('button', { class: 'sm', type: 'button', 'aria-label': 'Попередній день', disabled: day <= mn, onclick: () => opts.nav(addDays(day, -1)) }, ico('back')), dt,
+        h('button', { class: 'sm', type: 'button', 'aria-label': 'Наступний день', disabled: day >= today(), onclick: () => opts.nav(addDays(day, 1)) }, ico('fwd')),
+        h('span', { class: 'muted', text: 'Здати можна за останні ' + backDays(U) + ' дн.' }), mine && rep ? statusChip : null));
     }
-    if (mine && !inWindow) head.append(h('p', { class: 'muted', text: 'Цей день поза вікном редагування — лише перегляд.' }));
-    if (!isWork(U.kv, day)) head.append(h('p', { class: 'muted', text: 'Це неробочий день підрозділу.' }));
-    box.append(head);
+    if (mine && !inWindow) box.append(h('p', { class: 'muted', text: 'Цей день поза вікном редагування — лише перегляд.' }));
+    if (!isWork(U.kv, day)) box.append(h('p', { class: 'muted', text: 'Це неробочий день підрозділу.' }));
+    if (restored) box.append(h('div', { class: 'row sub' }, chip('Відновлено текст, який не встиг зберегтись', 'amber'), h('button', { class: 'sm', type: 'button', text: 'Скинути', onclick: () => { try { store.removeItem(lk); } catch (e) { /* ignore */ } again(); } })));
 
     // задачі дня
+    const RI = { done: 'check', part: 'half', no: 'x', moved: 'fwd' };
     const tcard = h('div', { class: 'card' }, h('h3', { text: 'Задачі дня (' + plan.length + ')' }));
-    if (!plan.length) tcard.append(h('p', { class: 'muted', text: 'На цей день задач немає.' }));
+    if (!plan.length) tcard.append(h('p', { class: 'muted', text: editable ? 'На цей день задач немає. Опишіть зроблене в блоках нижче й подайте доповідь.' : 'На цей день задач немає.' }));
+    let persist = () => {};
     plan.forEach((p) => {
       const s = st[p.task_id];
-      const item = h('div', { class: 'ti' }, h('div', { class: 'row' }, h('b', { class: 'grow', text: p.title }), p.overdue ? chip('прострочена', 'amber') : null, p.priority ? chip(PRI[p.priority], p.priority === 2 ? 'amber' : 'blue') : null, p.repeat !== 'none' ? chip(p.repeat === 'daily' ? 'щодня' : 'щотижня') : null));
-      if (p.description) item.append(h('p', { class: 'muted', text: p.description }));
+      const item = h('div', { class: 'ti' }, h('div', { class: 'row' }, h('b', { class: 'grow', text: p.title }), p.overdue ? chip('прострочена', 'red') : null, p.priority ? chip(PRI[p.priority], p.priority === 2 ? 'amber' : 'blue') : null, p.repeat !== 'none' ? chip(p.repeat === 'daily' ? 'щодня' : 'щотижня') : null));
+      if (p.description) item.append(h('p', { class: 'muted', style: 'margin:.2rem 0', text: p.description }));
       if (!editable) {
-        item.append(h('div', { class: 'row' }, s.result ? chip(RESN[s.result], s.result === 'done' ? 'green' : 'amber') : chip('без результату'), s.note ? h('span', { text: s.note }) : null, s.moved_to ? chip('на ' + fmt(s.moved_to)) : null));
+        item.append(h('div', { class: 'row' }, s.result ? h('span', { class: 'res ' + s.result }, ico(RI[s.result]), RESN[s.result]) : chip('без результату'), s.note ? h('span', { text: s.note }) : null, s.moved_to ? chip('на ' + fmt(s.moved_to)) : null));
       } else {
-        const seg = h('div', { class: 'seg' });
+        const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Результат: ' + p.title });
         const extra = h('div', { class: 'row sub' });
         const draw = () => {
-          seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === s.result));
+          seg.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.v === s.result); b.setAttribute('aria-pressed', b.dataset.v === s.result ? 'true' : 'false'); });
           extra.textContent = ''; extra.hidden = !s.result || s.result === 'done';
-          if (s.result === 'moved') { const d = h('input', { type: 'date', value: s.moved_to || addDays(day, 1), min: addDays(day, 1), 'aria-label': 'Нова дата' }); s.moved_to = d.value; d.onchange = () => { s.moved_to = d.value; }; extra.append(field('Нова дата', d)); }
-          if (s.result && s.result !== 'done') { const n = h('input', { type: 'text', maxlength: 500, value: s.note, placeholder: s.result === 'moved' ? 'Причина перенесення' : 'Що саме / чому', 'aria-label': 'Пояснення' }); n.oninput = () => { s.note = n.value; }; extra.append(field('Пояснення', n, 'grow')); }
+          if (s.result === 'moved') { const d = h('input', { type: 'date', value: s.moved_to || addDays(day, 1), min: addDays(day, 1), 'aria-label': 'Нова дата' }); s.moved_to = d.value; d.onchange = () => { s.moved_to = d.value; persist(); }; extra.append(field('Нова дата', d)); }
+          if (s.result && s.result !== 'done') { const n = h('input', { type: 'text', maxlength: 500, value: s.note, placeholder: s.result === 'moved' ? 'Причина перенесення' : 'Що саме / чому', 'aria-label': 'Пояснення' }); n.oninput = () => { s.note = n.value; persist(); }; extra.append(field('Пояснення', n, 'grow')); }
+          updProg();
         };
-        RES.forEach((r) => { if (r[0] === 'moved' && p.repeat !== 'none') return; seg.append(h('button', { type: 'button', 'data-v': r[0], text: r[1], onclick: () => { s.result = r[0]; draw(); } })); });
+        RES.forEach((r) => { if (r[0] === 'moved' && p.repeat !== 'none') return; seg.append(h('button', { type: 'button', 'data-v': r[0], onclick: () => { s.result = r[0]; draw(); persist(); } }, ico(RI[r[0]]), r[1])); });
         item.append(seg, extra); draw();
       }
       tcard.append(item);
     });
-    box.append(tcard);
+    box.append(tcard); if (!editable) updProg(); else updProg();
 
     // блоки
     const inputs = {};
     if (cats.length) {
       const bc = h('div', { class: 'card' }, h('h3', { text: 'Доповідь по напрямах' }));
       let any = false;
-      cats.forEach((c) => {
+      cats.forEach((c, ci) => {
         const b = bmap[c.id] || { text: '', links: [] };
+        const dot = h('span', { class: 'dot', style: 'background:' + CAT_COL[ci % CAT_COL.length] });
         if (editable) {
           const ta = h('textarea', { rows: 3, maxlength: 20000, 'aria-label': c.title }); ta.value = b.text;
           const ln = h('textarea', { rows: 2, placeholder: 'Посилання: по одному в рядку (https://…)', 'aria-label': 'Посилання: ' + c.title }); ln.value = (b.links || []).join('\n');
+          ta.oninput = () => persist(); ln.oninput = () => persist();
           inputs[c.id] = { ta, ln };
-          bc.append(h('details', { class: 'blk', open: !!(b.text || (b.links || []).length) }, h('summary', {}, h('b', { text: c.title }), ' ', (b.text || (b.links || []).length) ? chip('заповнено', 'green') : null), field('Текст', ta), field('Посилання', ln)));
+          bc.append(h('details', { class: 'blk', open: !!(b.text || (b.links || []).length) }, h('summary', {}, dot, h('b', { class: 'grow', text: c.title }), (b.text || (b.links || []).length) ? chip('заповнено', 'green') : null), field('Текст', ta), field('Посилання', ln)));
         } else if (b.text || (b.links || []).length) {
           any = true;
-          bc.append(h('div', { class: 'blk-ro' }, h('b', { text: c.title }), linkify(b.text), ...(b.links || []).map((u) => h('div', {}, h('a', { href: u, target: '_blank', rel: 'noopener noreferrer', text: u })))));
+          bc.append(h('div', { class: 'blk-ro' }, h('div', { class: 'row' }, dot, h('b', { text: c.title })), linkify(b.text), ...(b.links || []).map((u) => h('div', {}, ico('link'), ' ', h('a', { href: u, target: '_blank', rel: 'noopener noreferrer', text: u })))));
         }
       });
       if (!editable && !any) bc.append(h('p', { class: 'muted', text: 'Блоки не заповнено.' }));
@@ -220,24 +290,27 @@
         blocks: cats.map((c) => ({ category_id: c.id, text: inputs[c.id].ta.value, links: inputs[c.id].ln.value.split('\n').map((x) => x.trim()).filter(Boolean) })),
         results: plan.filter((p) => st[p.task_id].result).map((p) => ({ task_id: p.task_id, result: st[p.task_id].result, note: st[p.task_id].note, moved_to: st[p.task_id].result === 'moved' ? st[p.task_id].moved_to : null }))
       });
-      const go = (submit, btn, okText) => busy(btn, async () => { const c = collect(); await rpc('dv_report_save', { p_unit: U.id, p_day: day, p_blocks: c.blocks, p_results: c.results, p_submit: submit }); toast(okText); await again(); });
-      const b1 = h('button', { type: 'button', text: 'Зберегти чернетку' }); b1.onclick = go(false, b1, 'Чернетку збережено');
-      const b2 = h('button', { class: 'pri', type: 'button', text: rep && rep.status === 'submitted' ? 'Зберегти зміни' : 'Подати доповідь' }); b2.onclick = go(true, b2, rep && rep.status === 'submitted' ? 'Зміни збережено' : 'Доповідь подано');
-      box.append(h('div', { class: 'card bar' }, rep && rep.status === 'submitted' ? null : b1, b2, h('span', { class: 'muted', text: U.kv.require_results === '0' ? '' : 'Для здачі потрібен результат по кожній задачі дня.' })));
+      let tm = null;
+      persist = () => { clearTimeout(tm); tm = setTimeout(() => { try { store.setItem(lk, JSON.stringify(collect())); } catch (e) { /* ignore */ } }, 400); };
+      const go = (submit, btn, okText) => busy(btn, async () => { const c = collect(); await rpc('dv_report_save', { p_unit: U.id, p_day: day, p_blocks: c.blocks, p_results: c.results, p_submit: submit }); try { store.removeItem(lk); } catch (e) { /* ignore */ } toast(okText); if (submit) S.justSubmitted = true; await again(); });
+      const submitted = rep && rep.status === 'submitted';
+      const b1 = h('button', { type: 'button' }, ico('pen'), 'Зберегти чернетку'); b1.onclick = go(false, b1, 'Чернетку збережено');
+      const b2 = h('button', { class: 'pri', type: 'button' }, ico('check'), submitted ? 'Зберегти зміни' : 'Подати доповідь'); b2.onclick = go(true, b2, submitted ? 'Зміни збережено' : 'Доповідь подано');
+      box.append(h('div', { class: 'card bar' }, submitted ? null : b1, b2, h('span', { class: 'muted', text: U.kv.require_results === '0' ? '' : 'Для здачі потрібен результат по кожній задачі дня.' })));
     }
     // коментарі та історія
     if (rep) {
       const cm = h('div', { class: 'card' }); box.append(cm);
       const draw = async () => {
-        const [com, hist] = await Promise.all([rpc('dv_report_comments', { p_report: rep.id }), rpc('dv_report_history', { p_report: rep.id })]);
+        const [com, hs] = await Promise.all([rpc('dv_report_comments', { p_report: rep.id }), rpc('dv_report_history', { p_report: rep.id })]);
         cm.textContent = '';
         const inp = h('input', { type: 'text', maxlength: 2000, placeholder: 'Коментар…', 'aria-label': 'Коментар до доповіді' });
-        const ok = h('button', { class: 'sm', type: 'button', text: 'Надіслати' });
+        const ok = h('button', { class: 'sm', type: 'button' }, ico('chat'), 'Надіслати');
         ok.onclick = busy(ok, async () => { if (!inp.value.trim()) return; await q(sb.from('dv_comments').insert({ unit_id: U.id, report_id: rep.id, author_id: S.me.id, body: inp.value.trim() })); await draw(); });
         cm.append(h('h3', { text: 'Коментарі (' + com.length + ')' }),
           h('ul', { class: 'plain' }, ...com.map((c) => h('li', {}, h('b', { text: c.author_name }), ' ', h('span', { class: 'muted', text: new Date(c.created_at).toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' }) }), h('div', { text: c.body })))),
           h('div', { class: 'row' }, h('span', { class: 'grow' }, inp), ok));
-        if (hist.length) cm.append(h('h4', { text: 'Історія змін після здачі' }), h('ul', { class: 'plain' }, ...hist.map((x) => h('li', {}, h('span', { class: 'muted', text: new Date(x.at).toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + x.user_name + ' · ' + x.field }), h('div', { text: (x.old_value || '—') + ' → ' + (x.new_value || '—') })))));
+        if (hs.length) cm.append(h('h4', { text: 'Історія змін після здачі' }), h('ul', { class: 'plain' }, ...hs.map((x) => h('li', {}, h('span', { class: 'muted', text: new Date(x.at).toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' }) + ' — ' + x.user_name + ', ' + x.field }), h('div', { text: (x.old_value || '—') + ' → ' + (x.new_value || '—') })))));
       };
       await draw();
     }
@@ -260,19 +333,22 @@
     const map = {}; reps.forEach((r) => { map[r.user_id + '|' + r.day] = r; });
     const sel = h('select', { 'aria-label': 'Період' }, ...[[7, '7 днів'], [14, '14 днів'], [31, '31 день'], [62, '62 дні']].map((o) => h('option', { value: o[0], selected: S.jr.n === o[0], text: o[1] })));
     sel.onchange = () => { S.jr.n = Number(sel.value); U.reload(); };
-    box.append(h('div', { class: 'card' }, h('div', { class: 'row end' }, field('Період', sel), h('span', { class: 'muted grow', text: '✓ подано · ✎ чернетка · ✗ не подано (робочий день) · · не потрібно. Клік по клітинці — відкрити доповідь.' }))));
-    if (!cols.length) { box.append(h('div', { class: 'card' }, h('p', { class: 'muted', text: 'У підрозділі ще немає учасників, які звітують.' }))); return; }
+    box.append(h('div', { class: 'card' }, h('div', { class: 'row end' }, field('Період', sel),
+      h('div', { class: 'legend grow' }, h('span', {}, h('span', { class: 'cell ok' }, ico('check')), 'подано'), h('span', {}, h('span', { class: 'cell late' }, ico('clock')), 'із запізненням'), h('span', {}, h('span', { class: 'cell dr' }, ico('pen')), 'чернетка'), h('span', {}, h('span', { class: 'cell bad' }, ico('x')), 'не подано')))));
+    if (!cols.length) { box.append(emptyArt('Ще немає, кому звітувати', isBoss() ? 'Додайте учасників на вкладці «Учасники» — і тут з’явиться журнал здач.' : 'Вас ще не додано як учасника підрозділу.')); return; }
     const tbl = h('table', { class: 'jt' }), thr = h('tr', {}, h('th', { text: 'День' }), ...cols.map((c) => h('th', { text: c.name })));
     tbl.append(h('thead', {}, thr)); const tb = h('tbody');
     for (let d = to; d >= from; d = addDays(d, -1)) {
-      const tr = h('tr', { class: isWork(U.kv, d) ? '' : 'off' }, h('td', { text: fmt(d).slice(0, 5) + ' ' + DOWS[isoDow(d)] }));
+      const work = isWork(U.kv, d);
+      const tr = h('tr', { class: (work ? '' : 'off ') + (d === to ? 'today' : '') }, h('td', { text: fmt(d).slice(0, 5) + ' ' + DOWS[isoDow(d)] }));
       cols.forEach((c) => {
-        const r = map[c.user_id + '|' + d]; const work = isWork(U.kv, d);
+        const r = map[c.user_id + '|' + d];
         const late = r && r.status === 'submitted' && new Date(r.submitted_at).toLocaleDateString('sv') > d;
-        const txt = r ? (r.status === 'submitted' ? (late ? '✓⏱' : '✓') : '✎') : (work && d < to ? '✗' : '·');
+        const kind = r ? (r.status === 'submitted' ? (late ? 'late' : 'ok') : 'dr') : (work && d < to ? 'bad' : 'na');
+        const icn = { ok: 'check', late: 'clock', dr: 'pen', bad: 'x' }[kind];
+        const lab = { ok: 'Подано', late: 'Подано із запізненням', dr: 'Чернетка', bad: 'Не подано', na: 'Не потрібно' }[kind];
         const can = r || (work && (boss || c.user_id === S.me.id));
-        const td = h('td', { class: 'c ' + (r ? (r.status === 'submitted' ? 'ok' : 'dr') : (work && d < to ? 'bad' : '')) }, can ? h('button', { class: 'cell', type: 'button', text: txt, title: late ? 'Подано із запізненням' : '', onclick: () => { S.open = { userId: c.user_id, day: d }; U.reload(); } }) : h('span', { text: txt }));
-        tr.append(td);
+        tr.append(h('td', { class: 'c' }, can ? h('button', { class: 'cell ' + kind, type: 'button', 'aria-label': lab + ', ' + c.name + ', ' + fmt(d), title: lab, onclick: () => { S.open = { userId: c.user_id, day: d }; U.reload(); } }, icn ? ico(icn) : '·') : h('span', { class: 'cell ' + kind, title: lab }, icn ? ico(icn) : '·')));
       });
       tb.append(tr);
     }
@@ -281,21 +357,32 @@
 
   async function tabAnalytics(box, U) {
     S.an = S.an || { from: addDays(today(), -13), to: today() };
-    const f = h('input', { type: 'date', value: S.an.from, max: today() }), t = h('input', { type: 'date', value: S.an.to, max: today() });
+    const f = h('input', { type: 'date', value: S.an.from, max: today(), 'aria-label': 'Від' }), t = h('input', { type: 'date', value: S.an.to, max: today(), 'aria-label': 'До' });
     const pre = h('select', { 'aria-label': 'Швидкий вибір' }, h('option', { value: '', text: 'Швидкий вибір…' }), h('option', { value: '7', text: 'Останні 7 днів' }), h('option', { value: '14', text: 'Останні 14 днів' }), h('option', { value: '30', text: 'Останні 30 днів' }), h('option', { value: 'm', text: 'Поточний місяць' }));
     pre.onchange = () => { if (!pre.value) return; S.an.to = today(); S.an.from = pre.value === 'm' ? today().slice(0, 8) + '01' : addDays(today(), -(Number(pre.value) - 1)); U.reload(); };
-    const go = h('button', { class: 'pri', type: 'button', text: 'Показати' }); go.onclick = () => { if (!f.value || !t.value || f.value > t.value) return toast('⚠ Перевірте період', 4000); if (addDays(f.value, 0) < addDays(t.value, -92)) return toast('⚠ Період не довший за 93 дні', 4000); S.an = { from: f.value, to: t.value }; U.reload(); };
+    const go = h('button', { class: 'pri', type: 'button', text: 'Показати' }); go.onclick = () => { if (!f.value || !t.value || f.value > t.value) return toast('⚠ Перевірте період', 4000); if (f.value < addDays(t.value, -92)) return toast('⚠ Період не довший за 93 дні', 4000); S.an = { from: f.value, to: t.value }; U.reload(); };
     box.append(h('div', { class: 'card' }, h('div', { class: 'row end' }, field('Від', f), field('До', t), field('Швидко', pre), go)));
     const rows = await rpc('dv_analytics', { p_unit: U.id, p_from: S.an.from, p_to: S.an.to });
-    if (!rows.length) { box.append(h('div', { class: 'card' }, h('p', { class: 'muted', text: 'Немає учасників для аналізу.' }))); return; }
+    if (!rows.length) { box.append(emptyArt('Немає кого аналізувати', 'Додайте учасників на вкладці «Учасники».')); return; }
     const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
     const tot = rows.reduce((s, r) => { ['submitted', 'late', 'drafts', 'done', 'part', 'undone', 'moved', 'blocks_filled', 'expected'].forEach((k) => { s[k] = (s[k] || 0) + r[k]; }); return s; }, {});
-    const line = (r, name, bold) => h('tr', { class: bold ? 'tot' : '' }, h('td', { text: name }),
-      h('td', {}, r.submitted + ' / ' + r.expected + ' ', h('span', { class: 'bar-w' }, h('span', { class: 'bar-i', style: 'width:' + Math.min(100, pct(r.submitted, r.expected)) + '%' })), ' ' + pct(r.submitted, r.expected) + '%'),
-      h('td', { text: String(r.late) }), h('td', { text: String(r.drafts) }), h('td', { text: String(r.done) }), h('td', { text: String(r.part) }), h('td', { text: String(r.undone) }), h('td', { text: String(r.moved) }), h('td', { text: String(r.blocks_filled) }));
-    const tbl = h('table', { class: 'jt' }, h('thead', {}, h('tr', {}, ...['Учасник', 'Подано / робочих днів', 'Із запізненням', 'Чернетки', 'Виконано', 'Частково', 'Не виконано', 'Перенесено', 'Заповнено блоків'].map((x) => h('th', { text: x })))),
-      h('tbody', {}, ...rows.map((r) => line(r, r.name + (r.active ? '' : ' (вимкнено)'))), line(Object.assign({}, tot, { expected: tot.expected }), 'Разом', true)));
-    box.append(h('div', { class: 'card scroll' }, tbl), h('p', { class: 'muted', text: 'Робочі дні — за розкладом підрозділу (без вихідних дат), рахуються до сьогодні. «Із запізненням» — подано пізніше за день доповіді.' }));
+    box.append(h('div', { class: 'kpi' },
+      h('div', { class: 'k' }, h('b', { text: pct(tot.submitted, tot.expected) + '%' }), h('span', { text: 'доповідей подано (' + tot.submitted + ' з ' + tot.expected + ')' })),
+      h('div', { class: 'k' }, h('b', { text: String(tot.late) }), h('span', { text: 'із запізненням' })),
+      h('div', { class: 'k' }, h('b', { text: String(tot.done) }), h('span', { text: 'задач виконано' })),
+      h('div', { class: 'k' }, h('b', { text: String(tot.part + tot.undone) }), h('span', { text: 'частково або не виконано' }))));
+    rows.forEach((r) => {
+      const res = r.done + r.part + r.undone + r.moved;
+      const w = (n) => 'width:' + (res ? (n / res) * 100 : 0) + '%';
+      box.append(h('div', { class: 'card mem' },
+        h('div', { class: 'head' }, h('span', { class: 'ava', 'aria-hidden': 'true', text: initials(r.name) }), h('b', { class: 'grow', text: r.name + (r.active ? '' : ' (вимкнено)') }), chip(pct(r.submitted, r.expected) + '%', pct(r.submitted, r.expected) >= 80 ? 'green' : pct(r.submitted, r.expected) >= 50 ? 'amber' : 'red')),
+        h('div', { class: 'pbar', title: 'Подано ' + r.submitted + ' з ' + r.expected + ' робочих днів' }, h('i', { style: 'width:' + Math.min(100, pct(r.submitted, r.expected)) + '%' })),
+        h('div', { class: 'muted', text: 'Подано ' + r.submitted + ' з ' + r.expected + ' робочих днів' }),
+        h('div', { class: 'sbar', title: 'Результати задач' }, h('i', { class: 'd', style: w(r.done) }), h('i', { class: 'p', style: w(r.part) }), h('i', { class: 'n', style: w(r.undone) }), h('i', { class: 'm', style: w(r.moved) })),
+        h('div', { class: 'stats' }, h('span', { class: 'res done' }, ico('check'), r.done), h('span', { class: 'res part' }, ico('half'), r.part), h('span', { class: 'res no' }, ico('x'), r.undone), h('span', { class: 'res moved' }, ico('fwd'), r.moved),
+          r.late ? chip(r.late + ' із запізненням', 'amber') : null, r.drafts ? chip(r.drafts + ' чернеток') : null, chip('блоки: ' + r.blocks_filled))));
+    });
+    box.append(h('p', { class: 'muted', text: 'Робочі дні — за розкладом підрозділу (без вихідних дат), рахуються до сьогодні. «Із запізненням» — подано пізніше за день доповіді.' }));
   }
 
   // ----- учасники -----
@@ -393,11 +480,11 @@
     const draw = () => {
       list.textContent = '';
       const rows = tasks.filter((t) => (!boss || t.status === S.tf.status) && (!boss || !S.tf.who || (S.tf.who === '_all' ? !t.assignee_id : t.assignee_id === S.tf.who)) && (boss || t.status !== 'closed'));
-      if (!rows.length) list.append(h('div', { class: 'card' }, h('p', { class: 'muted', text: 'Задач немає.' })));
+      if (!rows.length) list.append(emptyArt('Задач немає', boss ? 'Створіть першу задачу — разову чи повторювану.' : 'Тут з’являться ваші задачі від керівника та власні.'));
       rows.forEach((t) => list.append(taskItem(U, t, pn, cn, boss)));
     };
     const top = h('div', { class: 'card' });
-    const newBtn = h('button', { class: 'pri', type: 'button', text: boss ? '+ Нова задача' : '+ Моя задача' });
+    const newBtn = h('button', { class: 'pri', type: 'button' }, ico('plus'), boss ? 'Нова задача' : 'Моя задача');
     const formHost = h('div');
     newBtn.onclick = () => { formHost.textContent = ''; formHost.append(boss ? taskForm(U, null, () => U.reload()) : ownForm(U)); };
     if (boss) {
