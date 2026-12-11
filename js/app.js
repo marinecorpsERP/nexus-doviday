@@ -2,7 +2,18 @@
 (function () {
   'use strict';
   const cfg = window.DV_CONFIG;
-  const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  // Режим «усередині ERP»: сторінку відкрито у вбудованому вікні ERP 2.0, вхід — одноразовим токеном з ERP (#embed=1&t=...).
+  const HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const EMBED = HASH.get('embed') === '1';
+  const ERP_TOKEN = HASH.get('t');
+  // Сховище сесії: localStorage, а якщо браузер його блокує у вбудованому вікні — пам'ять сторінки.
+  const mem = {};
+  const store = {
+    getItem: (k) => { try { return localStorage.getItem(k); } catch (e) { return k in mem ? mem[k] : null; } },
+    setItem: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { mem[k] = v; } },
+    removeItem: (k) => { try { localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
+  };
+  const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !EMBED, storage: store } });
   const root = document.getElementById('app');
   const S = { session: null, me: null, units: [], unit: null, tab: 'overview' };
 
@@ -29,6 +40,14 @@
 
   // ---------- вхід ----------
   function renderLogin(msg) {
+    if (EMBED) {
+      view(h('div', { class: 'login card' },
+        h('h1', { text: '📑 Доповіді' }),
+        h('p', { class: 'err', text: msg || 'Не вдалося увійти автоматично.' }),
+        h('p', { class: 'muted', text: 'Оновіть сторінку ERP. Якщо не допомагає — відкрийте Доповіді в окремій вкладці.' }),
+        h('a', { class: 'btn', href: location.origin + location.pathname, target: '_blank', rel: 'noopener', text: 'Відкрити в новій вкладці' })));
+      return;
+    }
     view(h('div', { class: 'login card' },
       h('h1', { text: '📑 Доповіді' }),
       h('p', { class: 'muted', text: 'Вхід лише для користувачів системи. Використовуйте робочу пошту Google.' }),
@@ -44,7 +63,7 @@
   // ---------- каркас ----------
   function top() {
     return h('div', { class: 'top' }, h('b', { text: '📑 Доповіді' }),
-      h('div', { class: 'row' }, h('span', { class: 'muted', text: S.me ? S.me.name : '' }), h('button', { class: 'sm', type: 'button', text: 'Вийти', onclick: signOut })));
+      h('div', { class: 'row' }, h('span', { class: 'muted', text: S.me ? S.me.name : '' }), EMBED ? null : h('button', { class: 'sm', type: 'button', text: 'Вийти', onclick: signOut })));
   }
   async function boot() {
     const me = await rpc('dv_me');
@@ -102,6 +121,11 @@
   // ---------- старт ----------
   async function start() {
     try {
+      if (EMBED && ERP_TOKEN) {
+        const v = await sb.auth.verifyOtp({ token_hash: ERP_TOKEN, type: 'magiclink' });
+        history.replaceState(null, '', location.pathname + location.search);
+        if (v.error) throw v.error;
+      }
       const { data, error } = await sb.auth.getSession();
       if (error) throw error;
       S.session = data.session;
