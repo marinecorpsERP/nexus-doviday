@@ -139,9 +139,9 @@ window.supabase = { createClient() {
   A((await p.getByRole('button', { name: 'Виконано', exact: true }).count()) === 0, 'задача не з плану сьогодні — кнопок результату немає');
   await p.locator('details.task', { hasText: 'Щоденний звіт усім' }).locator('summary').click(); await p.waitForTimeout(500);
   A((await p.getByRole('button', { name: 'Виконано', exact: true }).count()) === 1, 'у картці задачі з плану сьогодні є кнопки результату');
-  await p.getByRole('button', { name: 'Частково', exact: true }).click(); await p.waitForTimeout(300);
+  await p.getByRole('button', { name: 'Частково', exact: true }).click(); await p.getByRole('button', { name: 'Зберегти результат' }).click(); await p.waitForTimeout(300);
   A((await p.evaluate(() => window.__db.dv_report_tasks.filter((x) => x.result === 'part').length)) === 0, '«Частково» без пояснення не записується');
-  await p.fill('input[aria-label="Пояснення"]', 'Чекаю документи'); await p.getByRole('button', { name: 'Частково', exact: true }).click(); await p.waitForTimeout(500);
+  await p.fill('input[aria-label="Пояснення"]', 'Чекаю документи'); await p.getByRole('button', { name: 'Зберегти результат' }).click(); await p.waitForTimeout(500);
   A((await p.evaluate(() => window.__db.dv_report_tasks.some((x) => x.result === 'part' && x.note === 'Чекаю документи'))), 'результат із поясненням записано в доповідь');
   await browser.close();
   console.log(errors.length ? '\nПОМИЛКИ:\n' + errors.join('\n') : '\nУсе гаразд, помилок консолі немає'); process.exit(errors.length ? 1 : 0);

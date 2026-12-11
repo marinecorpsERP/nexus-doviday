@@ -560,21 +560,20 @@
       if (!det.open || loaded) return; loaded = true;
       inner.textContent = '';
       inner.append(h('p', { class: 'muted', text: [t.category_id ? 'Категорія: ' + (cn[t.category_id] || '—') : '', t.description].filter(Boolean).join(' · ') || 'Без опису.' }));
-      const acts = h('div', { class: 'row' }), host = h('div'), cm = h('div');
-      const mine = t.assignee_id === S.me.id;
+      const acts = h('div', { class: 'row' }), host = h('div'), cm = h('div'), resBox = h('div'); let quick = false;
       const reload = () => U.reload();
+      if (!boss && t.status === 'active' && S.unit && S.unit.role === 'member') {
+        try { quick = await drawQuickResult(resBox, U, t, reload); } catch (e) { /* плану на сьогодні немає — блок не показуємо */ }
+      }
+      const mine = t.assignee_id === S.me.id;
       if (boss) {
         acts.append(h('button', { class: 'sm', type: 'button', text: 'Редагувати', onclick: () => { host.textContent = ''; host.append(taskForm(U, t, reload)); } }));
         if (t.status === 'active') acts.append(stBtn(t, 'paused', 'Пауза', reload), stBtn(t, 'closed', 'Закрити', reload));
         else acts.append(stBtn(t, 'active', 'Відновити', reload));
         acts.append(h('button', { class: 'sm', type: 'button', text: 'Передати…', onclick: () => { host.textContent = ''; host.append(reassignForm(U, t, reload)); } }));
       }
-      if (t.status === 'active' && t.repeat === 'none' && (boss || mine)) acts.append(h('button', { class: 'sm', type: 'button', text: 'Перенести…', onclick: () => { host.textContent = ''; host.append(moveForm(t, reload)); } }));
-      const resBox = h('div');
+      if (t.status === 'active' && t.repeat === 'none' && (boss || mine) && !quick) acts.append(h('button', { class: 'sm', type: 'button', text: 'Перенести…', onclick: () => { host.textContent = ''; host.append(moveForm(t, reload)); } }));
       inner.append(resBox, acts, host, cm);
-      if (!boss && t.status === 'active' && S.unit && S.unit.role === 'member') {
-        try { await drawQuickResult(resBox, U, t, reload); } catch (e) { /* плану на сьогодні немає — блок не показуємо */ }
-      }
       await drawComments(cm, t);
     });
     return det;
@@ -582,16 +581,28 @@
   async function drawQuickResult(box, U, t, reload) {
     const plan = await rpc('dv_plan', { p_unit: U.id, p_user: S.me.id, p_day: today() });
     const row = (plan || []).find((x) => x.task_id === t.id);
-    if (!row) return;
+    if (!row) return false;
+    const RIQ = { done: 'check', part: 'half', no: 'x', moved: 'fwd' };
+    const s = { result: row.result || '', note: row.note || '', moved_to: row.moved_to || '' };
+    const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Результат: ' + t.title }), extra = h('div', { class: 'row sub' });
+    const save = h('button', { class: 'pri sm', type: 'button', text: 'Зберегти результат' });
+    const draw = () => {
+      seg.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.v === s.result); b.setAttribute('aria-pressed', b.dataset.v === s.result ? 'true' : 'false'); });
+      extra.textContent = ''; extra.hidden = !s.result || s.result === 'done'; save.hidden = !s.result;
+      if (s.result === 'moved') { const d = h('input', { type: 'date', value: s.moved_to || addDays(today(), 1), min: addDays(today(), 1), 'aria-label': 'Нова дата' }); s.moved_to = d.value; d.onchange = () => { s.moved_to = d.value; }; extra.append(field('Нова дата', d)); }
+      if (s.result && s.result !== 'done') { const n = h('input', { type: 'text', maxlength: 500, value: s.note, placeholder: s.result === 'moved' ? 'Причина перенесення' : 'Що саме / чому', 'aria-label': 'Пояснення' }); n.oninput = () => { s.note = n.value; }; extra.append(field('Пояснення', n, 'grow')); }
+    };
+    RES.forEach((r) => { if (r[0] === 'moved' && row.repeat !== 'none') return; seg.append(h('button', { type: 'button', 'data-v': r[0], onclick: () => { s.result = r[0]; draw(); } }, ico(RIQ[r[0]]), r[1])); });
+    save.onclick = busy(save, async () => {
+      if (s.result === 'moved') await rpc('dv_task_move', { p_task: t.id, p_date: s.moved_to, p_reason: s.note });
+      else await rpc('dv_task_result', { p_task: t.id, p_result: s.result, p_note: s.note });
+      toast('Записано в доповідь за сьогодні'); await reload();
+    });
     box.textContent = '';
-    const note = h('input', { type: 'text', maxlength: 500, placeholder: 'Пояснення (обовʼязково для «Частково» і «Не виконано»)', 'aria-label': 'Пояснення' });
-    note.value = row.note || '';
-    const set = async (res) => { await rpc('dv_task_result', { p_task: t.id, p_result: res, p_note: note.value }); toast('Результат записано в доповідь за сьогодні'); await reload(); };
-    const btn = (res, txt) => { const b = h('button', { class: 'sm' + (row.result === res ? ' pri' : ''), type: 'button', text: txt, 'data-res': res }); b.onclick = busy(b, () => set(res)); return b; };
-    box.append(h('div', { class: 'sub' },
-      h('div', { class: 'lbl', text: 'Результат за сьогодні' + (row.result ? ': ' + RESN[row.result] : '') }),
-      h('div', { class: 'row' }, btn('done', 'Виконано'), btn('part', 'Частково'), btn('no', 'Не виконано')), note,
-      h('p', { class: 'muted', text: 'Це чернетка доповіді дня. Подати доповідь можна у вкладці «Доповідь».' })));
+    box.append(h('div', { class: 'sub' }, h('div', { class: 'lbl', text: 'Результат за сьогодні' + (row.result ? ': ' + RESN[row.result] : '') }), seg, extra, save,
+      h('p', { class: 'muted', text: 'Це чернетка доповіді дня — ті самі результати, що у вкладці «Доповідь». Подати доповідь можна там.' })));
+    draw();
+    return true;
   }
   const stBtn = (t, st, txt, reload) => { const b = h('button', { class: 'sm', type: 'button', text: txt }); b.onclick = busy(b, async () => { await q(sb.from('dv_tasks').update({ status: st }).eq('id', t.id)); toast('Готово'); await reload(); }); return b; };
   function moveForm(t, reload) {
