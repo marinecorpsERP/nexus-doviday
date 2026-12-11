@@ -423,6 +423,7 @@
     const back = h('input', { type: 'number', min: 0, max: 30, value: kv.back_days || '2' });
     const req = h('input', { type: 'checkbox', checked: (kv.require_results || '1') === '1' });
     const en = h('input', { type: 'checkbox', checked: (kv.enabled || '1') === '1' });
+    const nf = (k) => h('input', { type: 'checkbox', checked: (kv[k] || '1') === '1' }); const nRem = nf('notify_remind'), nOvr = nf('notify_overdue'), nSum = nf('notify_summary');
     const save = h('button', { class: 'pri', type: 'button', text: 'Зберегти налаштування' });
     save.onclick = busy(save, async () => {
       const n = name.value.trim(); if (!n) throw new Error('Вкажіть назву');
@@ -433,7 +434,7 @@
       const bd = Number(back.value); if (!(bd >= 0 && bd <= 30)) throw new Error('Заднім числом: від 0 до 30 днів');
       if (!rem.value || !ovr.value || !sum.value) throw new Error('Вкажіть час нагадувань');
       await q(sb.from('dv_units').update({ name: n, active: act.checked }).eq('id', U.id));
-      const rows = [['remind_time', rem.value], ['overdue_time', ovr.value], ['summary_time', sum.value], ['work_days', days.join(',')], ['off_days', offs.join(',')], ['back_days', String(bd)], ['require_results', req.checked ? '1' : '0'], ['enabled', en.checked ? '1' : '0']]
+      const rows = [['remind_time', rem.value], ['overdue_time', ovr.value], ['summary_time', sum.value], ['work_days', days.join(',')], ['off_days', offs.join(',')], ['back_days', String(bd)], ['require_results', req.checked ? '1' : '0'], ['enabled', en.checked ? '1' : '0'], ['notify_remind', nRem.checked ? '1' : '0'], ['notify_overdue', nOvr.checked ? '1' : '0'], ['notify_summary', nSum.checked ? '1' : '0']]
         .map((r) => ({ unit_id: U.id, key: r[0], value: r[1] }));
       await q(sb.from('dv_settings').upsert(rows, { onConflict: 'unit_id,key' }));
       const u = S.units.find((x) => x.id === U.id); if (u) { u.name = n; u.active = act.checked; }
@@ -445,7 +446,8 @@
         h('div', { class: 'row' }, field('Нагадування', rem), field('Прострочені задачі', ovr), field('Зведення керівнику', sum)),
         h('div', { class: 'field-block' }, h('span', { class: 'lbl', text: 'Робочі дні' }), h('div', { class: 'row' }, ...wds)),
         field('Вихідні (святкові) дати', off), field('Скільки днів назад можна здати доповідь', back),
-        h('label', { class: 'inl' }, req, ' Вимагати результат по кожній задачі дня'), h('br'), h('label', { class: 'inl' }, en, ' Нагадування увімкнені')),
+        h('label', { class: 'inl' }, req, ' Вимагати результат по кожній задачі дня'), h('br'), h('label', { class: 'inl' }, en, ' Листи й нагадування увімкнені'), h('div', { class: 'lbl', text: 'Які листи надсилати' }),
+        h('label', { class: 'inl' }, nRem, ' Нагадування тим, хто не подав'), h('label', { class: 'inl' }, nOvr, ' Прострочене й пропущене (зранку)'), h('label', { class: 'inl' }, nSum, ' Зведення керівнику ввечері')),
       h('div', { class: 'card' }, save), catsCard(U));
   }
   function catsCard(U) {
