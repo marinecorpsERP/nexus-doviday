@@ -143,9 +143,9 @@ window.supabase = { createClient() {
   await p.locator('details.task', { hasText: 'Підготувати список' }).locator('summary').click(); await p.waitForTimeout(400);
   A(!(await p.getByRole('button', { name: 'Редагувати' }).count()), 'учасник не бачить «Редагувати»');
   A((await p.getByRole('button', { name: 'Перенести…' }).count()) === 1, 'виконавець може перенести свою разову задачу');
-  A((await p.getByRole('button', { name: 'Виконано', exact: true }).count()) === 0, 'задача не з плану сьогодні — кнопок результату немає');
+  A((await p.getByRole('button', { name: 'Не виконано', exact: true }).count()) === 0, 'майбутня задача: «Не виконано» недоступне (лише виконати зараз або перенести)');
   await p.locator('details.task', { hasText: 'Щоденний звіт усім' }).locator('summary').click(); await p.waitForTimeout(500);
-  A((await p.getByRole('button', { name: 'Виконано', exact: true }).count()) === 1, 'у картці задачі з плану сьогодні є кнопки результату');
+  A((await p.locator('details.task', { hasText: 'Щоденний звіт усім' }).getByRole('button', { name: 'Виконано', exact: true }).count()) === 1, 'у картці задачі з плану сьогодні є кнопки результату');
   await p.getByRole('button', { name: 'Не виконано', exact: true }).click(); await p.getByRole('button', { name: 'Зберегти результат' }).click(); await p.waitForTimeout(300);
   A((await p.evaluate(() => window.__db.dv_report_tasks.filter((x) => x.result === 'no').length)) === 0, '«Не виконано» без пояснення не записується');
   await p.fill('input[aria-label="Пояснення"]', 'Чекаю документи'); await p.getByRole('button', { name: 'Зберегти результат' }).click(); await p.waitForTimeout(500);
@@ -177,8 +177,8 @@ window.supabase = { createClient() {
   A((await p.locator('.bcol.ok .bcard', { hasText: 'Моя справа' }).count()) === 1, 'задача тепер у колонці «Виконано»');
   await p.getByRole('button', { name: 'Список', exact: true }).click(); await p.waitForTimeout(400);
   await T('Підготувати список').locator('summary').click(); await p.waitForTimeout(500);
-  A((await p.getByRole('button', { name: 'Виконано достроково' }).count()) === 1, 'майбутню задачу можна виконати достроково');
-  await p.getByRole('button', { name: 'Виконано достроково' }).click(); await p.waitForTimeout(600);
+  A((await p.getByRole('button', { name: 'Виконано', exact: true }).count()) === 1, 'майбутню задачу можна виконати достроково');
+  await p.getByRole('button', { name: 'Виконано', exact: true }).click(); await p.waitForTimeout(600);
   A(await p.evaluate(() => window.__db.dv_report_tasks.some((x) => x.result === 'done' && window.__db.dv_tasks.find((t) => t.id === x.task_id && t.title === 'Підготувати список'))), 'дострокове виконання записано');
   await p.getByRole('button', { name: 'Дошка', exact: true }).click(); await p.waitForTimeout(600);
   A((await p.locator('.bcol.ok .bcard', { hasText: 'Підготувати список' }).count()) === 1, 'виконана достроково задача — у колонці «Виконано»');

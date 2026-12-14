@@ -6,6 +6,19 @@
   const HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
   const EMBED = HASH.get('embed') === '1';
   const ERP_TOKEN = HASH.get('t');
+  const APP_V = 13; // збільшувати разом з ?v= в index.html і version.json
+  // Позначка версії й підказка про нову версію (щоб не гадати, чи завантажився свіжий сайт)
+  setTimeout(() => {
+    const ver = document.createElement('div'); ver.id = 'ver'; ver.textContent = 'версія ' + APP_V; document.body.appendChild(ver);
+    fetch('version.json?cb=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
+      if (!j || !(j.v > APP_V)) return;
+      const b = document.createElement('div'); b.className = 'newver'; b.setAttribute('role', 'status');
+      b.append(document.createTextNode('Є нова версія сайту (' + j.v + '). '));
+      if (EMBED) b.append(document.createTextNode('Натисніть «↻ Оновити» над вікном.'));
+      else { const a = document.createElement('button'); a.type = 'button'; a.textContent = 'Оновити'; a.onclick = () => location.replace(location.pathname + '?cb=' + Date.now() + location.hash); b.append(a); }
+      document.body.prepend(b);
+    }).catch(() => {});
+  }, 1500);
   // Сховище сесії: localStorage, а якщо браузер його блокує у вбудованому вікні — пам'ять сторінки.
   const mem = {};
   const store = {
@@ -678,9 +691,9 @@
     if (!row) {
       // задача не з плану сьогодні: майбутню разову можна виконати достроково (або перенести кнопкою нижче)
       if (t.repeat === 'none' && t.date_from > today() && (t.assignee_id === S.me.id || (!t.assignee_id && t.kind === 'standing'))) {
-        const b = h('button', { class: 'sm', type: 'button', text: 'Виконано достроково' });
+        const b = h('button', { class: 'sm', type: 'button', text: 'Виконано' });
         b.onclick = busy(b, async () => { await rpc('dv_task_result', { p_task: t.id, p_result: 'done', p_note: '' }); toast('Виконано — записано в доповідь за сьогодні'); await reload(); });
-        box.append(h('div', { class: 'sub' }, h('div', { class: 'lbl', text: 'Задача стоїть на ' + fmt(t.date_from) }), b));
+        box.append(h('div', { class: 'sub' }, h('div', { class: 'lbl', text: 'Задача стоїть на ' + fmt(t.date_from) + ' — можна виконати вже зараз (достроково)' }), b));
       }
       return false;
     }

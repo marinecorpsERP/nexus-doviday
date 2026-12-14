@@ -124,3 +124,7 @@ details.task { padding:.7rem 1rem; } details.task > summary { cursor:pointer; li
 @media (max-width:640px) { .board { grid-auto-columns:82%; } }
 
 .bcard[role=button] { cursor:pointer; } .bcard[role=button]:hover { border-color:var(--brand); } .bcard[role=button]:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+
+#ver { position:fixed; left:.6rem; bottom:.35rem; font-size:.7rem; color:var(--muted); opacity:.65; z-index:5; pointer-events:none; }
+.newver { background:var(--accent); color:var(--accent-ink); padding:.55rem 1rem; text-align:center; font-weight:600; position:sticky; top:0; z-index:50; }
+.newver button { margin-left:.5rem; min-height:2rem; }
