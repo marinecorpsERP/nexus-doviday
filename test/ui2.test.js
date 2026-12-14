@@ -60,6 +60,7 @@ window.supabase = { createClient() {
         return ok(rep.id); }
       if (n === 'dv_report_comments') return ok(db.dv_comments.filter((c) => c.report_id === a.p_report).map((c) => ({ id: c.id, author_name: nm(c.author_id), body: c.body, created_at: '2026-12-11T10:00:00Z' })));
       if (n === 'dv_report_history') return ok([]);
+      if (n === 'dv_analytics_tasks') return ok(db.dv_reports.flatMap((r) => db.dv_report_tasks.filter((x) => x.report_id === r.id).map((x) => ({ day: r.day, user_id: r.user_id, user_name: nm(r.user_id), task_id: x.task_id, title: (db.dv_tasks.find((t) => t.id === x.task_id) || {}).title, result: x.result, note: x.note, moved_to: x.moved_to }))).filter((x) => (!a.p_result || x.result === a.p_result || (a.p_result === 'bad' && (x.result === 'part' || x.result === 'no'))) && (!a.p_user || x.user_id === a.p_user)));
       if (n === 'dv_analytics') return ok(db.dv_members.filter((m) => m.role === 'member').map((m) => ({ user_id: m.user_id, name: nm(m.user_id), active: m.active, submitted: db.dv_reports.filter((r) => r.user_id === m.user_id && r.status === 'submitted').length, late: 0, drafts: 0, done: 1, part: 0, undone: 0, moved: 0, blocks_filled: 1, expected: 5 })));
       return ok(null);
     }, from }; } };`;
@@ -85,7 +86,13 @@ window.supabase = { createClient() {
   A(await p.getByText('Дякую').isVisible(), 'керівник коментує доповідь');
   await p.getByRole('button', { name: 'До журналу' }).click(); await p.waitForTimeout(300);
   await tab(p, 'Аналітика');
-  A((await p.locator('.mem').count()) === 2 && (await p.locator('.kpi .k').count()) === 4 && (await p.locator('body').innerText()).includes('Учасник А'), 'аналітика: 4 показники + картка кожного учасника');
+  A((await p.locator('.mem').count()) === 2 && (await p.locator('.kpi .k').count()) === 5 && (await p.locator('body').innerText()).includes('Учасник А'), 'аналітика: 4 показники + картка кожного учасника');
+  await p.locator('.kpi button.k', { hasText: 'задач виконано' }).click(); await p.waitForTimeout(500);
+  A((await p.locator('.card.sub').innerText()).includes('Підготувати список') && (await p.locator('.card.sub').innerText()).includes('Учасник А'), 'аналітика: клік «задач виконано» показує, які саме задачі');
+  await p.locator('.kpi button.k', { hasText: 'частково або не виконано' }).click(); await p.waitForTimeout(500);
+  A((await p.locator('.card.sub').innerText()).includes('таких задач немає'), 'аналітика: «не виконано» порожньо — повідомлення');
+  await p.locator('.mem button.res.done').first().click(); await p.waitForTimeout(500);
+  A((await p.locator('.card.sub').innerText()).includes('Виконано · Учасник А'), 'аналітика: клік по числу учасника показує його задачі');
   await tab(p, 'Налаштування');
   await p.locator('input[type=time]').first().fill('15:30'); await p.getByRole('button', { name: 'Зберегти налаштування' }).click(); await p.waitForTimeout(500);
   A((await p.evaluate(() => window.__db.dv_settings.find((s) => s.key === 'remind_time').value)) === '15:30', 'час нагадування з хвилинами збережено (15:30)');

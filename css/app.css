@@ -131,3 +131,9 @@ details.task { padding:.7rem 1rem; } details.task > summary { cursor:pointer; li
 
 .chip.unit { background:var(--surface); color:var(--ink); border-color:var(--line); font-weight:700; }
 button.rep { text-align:left; } button.rep.ok { border-color:var(--ok); color:var(--ok); } button.rep.dr { border-color:var(--warn); color:var(--warn); } button.rep.no { border-color:var(--bad); color:var(--bad); }
+
+button.k { text-align:left; font:inherit; color:inherit; cursor:pointer; }
+button.k:hover, button.k:focus-visible { border-color:var(--pri, #1f5fae); box-shadow:0 0 0 2px rgba(31,95,174,.25); }
+button.res.lnk { background:none; border:0; padding:.1rem .3rem; font:inherit; color:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:.25rem; border-radius:8px; }
+button.res.lnk:not(:disabled):hover, button.res.lnk:focus-visible { background:rgba(31,95,174,.12); }
+button.res.lnk:disabled { cursor:default; opacity:.6; }
