@@ -137,3 +137,4 @@ button.k:hover, button.k:focus-visible { border-color:var(--pri, #1f5fae); box-s
 button.res.lnk { background:none; border:0; padding:.1rem .3rem; font:inherit; color:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:.25rem; border-radius:8px; }
 button.res.lnk:not(:disabled):hover, button.res.lnk:focus-visible { background:rgba(31,95,174,.12); }
 button.res.lnk:disabled { cursor:default; opacity:.6; }
+button.chip.lnk { cursor:pointer; font:inherit; } button.chip.lnk:hover, button.chip.lnk:focus-visible { box-shadow:0 0 0 2px rgba(31,95,174,.3); }

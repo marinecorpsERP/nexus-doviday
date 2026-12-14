@@ -61,6 +61,7 @@ window.supabase = { createClient() {
       if (n === 'dv_report_comments') return ok(db.dv_comments.filter((c) => c.report_id === a.p_report).map((c) => ({ id: c.id, author_name: nm(c.author_id), body: c.body, created_at: '2026-12-11T10:00:00Z' })));
       if (n === 'dv_report_history') return ok([]);
       if (n === 'dv_analytics_tasks') return ok(db.dv_reports.flatMap((r) => db.dv_report_tasks.filter((x) => x.report_id === r.id).map((x) => ({ day: r.day, user_id: r.user_id, user_name: nm(r.user_id), task_id: x.task_id, title: (db.dv_tasks.find((t) => t.id === x.task_id) || {}).title, result: x.result, note: x.note, moved_to: x.moved_to }))).filter((x) => (!a.p_result || x.result === a.p_result || (a.p_result === 'bad' && (x.result === 'part' || x.result === 'no'))) && (!a.p_user || x.user_id === a.p_user)));
+      if (n === 'dv_analytics_reports') return ok(db.dv_reports.filter((r) => (a.p_kind === 'submitted' ? r.status === 'submitted' : a.p_kind === 'draft' ? r.status === 'draft' : a.p_kind === 'late' ? r.status === 'submitted' && new Date(r.submitted_at).toLocaleDateString('sv') > r.day : false) && (!a.p_user || r.user_id === a.p_user)).map((r) => ({ day: r.day, user_id: r.user_id, user_name: nm(r.user_id), status: r.status, submitted_at: r.submitted_at, late_days: new Date(r.submitted_at).toLocaleDateString('sv') > r.day ? 1 : 0 })));
       if (n === 'dv_analytics') return ok(db.dv_members.filter((m) => m.role === 'member').map((m) => ({ user_id: m.user_id, name: nm(m.user_id), active: m.active, submitted: db.dv_reports.filter((r) => r.user_id === m.user_id && r.status === 'submitted').length, late: 0, drafts: 0, done: 1, part: 0, undone: 0, moved: 0, blocks_filled: 1, expected: 5 })));
       return ok(null);
     }, from }; } };`;
@@ -93,6 +94,10 @@ window.supabase = { createClient() {
   A((await p.locator('.card.sub').innerText()).includes('таких задач немає'), 'аналітика: «не виконано» порожньо — повідомлення');
   await p.locator('.mem button.res.done').first().click(); await p.waitForTimeout(500);
   A((await p.locator('.card.sub').innerText()).includes('Виконано · Учасник А'), 'аналітика: клік по числу учасника показує його задачі');
+  await p.locator('.kpi button.k', { hasText: 'із запізненням' }).click(); await p.waitForTimeout(500);
+  A((await p.locator('.card.sub').innerText()).includes('Доповіді із запізненням') && (await p.locator('.card.sub').innerText()).includes('Учасник А'), 'аналітика: клік «із запізненням» показує такі доповіді');
+  await p.locator('.kpi button.k', { hasText: 'доповідей подано' }).click(); await p.waitForTimeout(500);
+  A((await p.locator('.card.sub').innerText()).includes('Подані доповіді'), 'аналітика: клік «доповідей подано» показує список');
   await tab(p, 'Налаштування');
   await p.locator('input[type=time]').first().fill('15:30'); await p.getByRole('button', { name: 'Зберегти налаштування' }).click(); await p.waitForTimeout(500);
   A((await p.evaluate(() => window.__db.dv_settings.find((s) => s.key === 'remind_time').value)) === '15:30', 'час нагадування з хвилинами збережено (15:30)');
