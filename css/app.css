@@ -128,3 +128,6 @@ details.task { padding:.7rem 1rem; } details.task > summary { cursor:pointer; li
 #ver { position:fixed; left:.6rem; bottom:.35rem; font-size:.7rem; color:var(--muted); opacity:.65; z-index:5; pointer-events:none; }
 .newver { background:var(--accent); color:var(--accent-ink); padding:.55rem 1rem; text-align:center; font-weight:600; position:sticky; top:0; z-index:50; }
 .newver button { margin-left:.5rem; min-height:2rem; }
+
+.chip.unit { background:var(--surface); color:var(--ink); border-color:var(--line); font-weight:700; }
+button.rep { text-align:left; } button.rep.ok { border-color:var(--ok); color:var(--ok); } button.rep.dr { border-color:var(--warn); color:var(--warn); } button.rep.no { border-color:var(--bad); color:var(--bad); }
