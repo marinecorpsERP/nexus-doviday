@@ -2,11 +2,11 @@
 (function () {
   'use strict';
   const cfg = window.DV_CONFIG;
-  // Режим «усередині ERP»: сторінку відкрито у вбудованому вікні ERP 2.0, вхід — одноразовим токеном з ERP (#embed=1&t=...).
+  // Режим «усередині ERP»: сторінку відкрито у вбудованому вікні ERP 2.0, вхід — одноразовим токеном з ERP (#embed=1&t=...); без embed=1 той самий токен (#t=...) відкриває сайт у звичайній вкладці з уже виконаним входом.
   const HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
   const EMBED = HASH.get('embed') === '1';
   const ERP_TOKEN = HASH.get('t');
-  const APP_V = 18; // збільшувати разом з ?v= в index.html і version.json
+  const APP_V = 19; // збільшувати разом з ?v= в index.html і version.json
   // Позначка версії й підказка про нову версію (щоб не гадати, чи завантажився свіжий сайт)
   setTimeout(() => {
     const ver = document.createElement('div'); ver.id = 'ver'; ver.textContent = 'версія ' + APP_V; document.body.appendChild(ver);
@@ -26,7 +26,7 @@
     setItem: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { mem[k] = v; } },
     removeItem: (k) => { try { localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
   };
-  const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !EMBED, storage: store } });
+  const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !EMBED && !ERP_TOKEN, storage: store } });
   const root = document.getElementById('app');
   const S = { session: null, me: null, units: [], unit: null, tab: null };
 
@@ -941,7 +941,7 @@
   // ---------- старт ----------
   async function start() {
     try {
-      if (EMBED && ERP_TOKEN) {
+      if (ERP_TOKEN) {
         const v = await sb.auth.verifyOtp({ token_hash: ERP_TOKEN, type: 'magiclink' });
         history.replaceState(null, '', location.pathname + location.search);
         if (v.error) throw v.error;
