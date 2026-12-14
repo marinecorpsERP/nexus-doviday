@@ -110,3 +110,15 @@ details.task { padding:.7rem 1rem; } details.task > summary { cursor:pointer; li
 @media (max-width:720px) {
   .hero h2 { font-size:1.55rem; } .bar { padding:.55rem; gap:.5rem; flex-wrap:nowrap; } .bar button { flex:1 1 0; padding:.4rem .5rem; } .bar .muted { display:none; }
 }
+
+/* Канбан-дошка */
+.vw { grid-template-columns:repeat(2,minmax(6rem,10rem)); margin:0 0 .6rem; } .vw button.on { background:var(--brand); border-color:var(--brand); color:#fff; }
+.board { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(15.5rem,1fr); gap:.75rem; overflow-x:auto; scroll-snap-type:x proximity; padding-bottom:.5rem; align-items:start; }
+.bcol { background:var(--surface2); border:1px solid var(--line); border-top:4px solid var(--line); border-radius:14px; padding:.6rem; min-height:9rem; scroll-snap-align:start; }
+.bcol h3 { margin:.1rem .1rem .5rem; font-size:1rem; } .bcol .cnt { font-size:.8rem; color:var(--muted); font-weight:600; }
+.bcol.blue { border-top-color:var(--link); } .bcol.ok { border-top-color:var(--ok); } .bcol.bad { border-top-color:var(--bad); } .bcol.sa { border-top-color:var(--sa); }
+.bcol.over { outline:2px dashed var(--brand); outline-offset:-4px; }
+.bcard { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:.6rem .7rem; margin-bottom:.55rem; display:flex; flex-direction:column; gap:.35rem; }
+.bcard[draggable=true] { cursor:grab; } .bcard.drag { opacity:.45; } .bcard.fut { opacity:.8; border-style:dashed; }
+.bcard select { font-size:.85rem; min-height:2.2rem; }
+@media (max-width:640px) { .board { grid-auto-columns:82%; } }
