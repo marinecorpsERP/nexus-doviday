@@ -138,3 +138,4 @@ button.res.lnk { background:none; border:0; padding:.1rem .3rem; font:inherit; c
 button.res.lnk:not(:disabled):hover, button.res.lnk:focus-visible { background:rgba(31,95,174,.12); }
 button.res.lnk:disabled { cursor:default; opacity:.6; }
 button.chip.lnk { cursor:pointer; font:inherit; } button.chip.lnk:hover, button.chip.lnk:focus-visible { box-shadow:0 0 0 2px rgba(31,95,174,.3); }
+.danger { border-color:var(--bad); color:var(--bad); } .card.dim { opacity:.7; }

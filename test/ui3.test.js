@@ -37,8 +37,13 @@ window.supabase = { createClient() {
   return {
     auth: { getSession: () => ok({ session: { user: { email: 'x@y' } } }), signOut: () => ok({}), onAuthStateChange() {} },
     rpc: (n, a) => {
-      if (n === 'dv_me') return ok([{ id: me, name: nm(me), role: isBoss() ? 'manager' : 'member', can_create: isBoss() }]);
-      if (n === 'dv_my_units') return ok([{ id: 1, name: 'Команда', active: true, role: isBoss() ? 'head' : 'member' }, { id: 2, name: 'Друга', active: true, role: isBoss() ? 'head' : 'member' }]);
+      if (n === 'dv_me') return ok([{ id: me, name: nm(me), role: isBoss() ? 'manager' : 'member', can_create: isBoss(), is_admin: isBoss() }]);
+      if (n === 'dv_my_units') return ok(db.dv_units.map((u) => ({ id: u.id, name: u.name, active: u.active, role: isBoss() ? 'head' : 'member', archived: !!u.archived })));
+      if (n === 'dv_admin_units') return ok(db.dv_units.map((u) => ({ id: u.id, name: u.name, active: u.active, archived: !!u.archived, created_by_name: 'Адмін', created_at: '2026-12-01T00:00:00Z', heads: 'Керівник Т', members: 2, open_tasks: 3, reports_7d: 1, last_report: null })));
+      if (n === 'dv_unit_archive') { const u = db.dv_units.find((x) => x.id === a.p_unit); u.archived = a.p_archive; u.active = !a.p_archive; return ok(null); }
+      if (n === 'dv_unit_delete') { const u = db.dv_units.find((x) => x.id === a.p_unit); if (u.name !== a.p_confirm) return err('Для видалення введіть точну назву підрозділу'); db.dv_units = db.dv_units.filter((x) => x.id !== a.p_unit); return ok(null); }
+      if (n === 'dv_access_list') return ok(db.users.map((u) => ({ user_id: u.id, name: u.name, system_role: u.id === 'U1' ? 'admin' : 'member', level: db.acc && db.acc[u.id] || null })));
+      if (n === 'dv_access_set') { db.acc = db.acc || {}; db.acc[a.p_user] = a.p_level; return ok(null); }
       if (n === 'dv_unit_people') return ok(db.dv_members.filter((m) => isBoss() || m.user_id === me).map((m) => ({ user_id: m.user_id, name: nm(m.user_id), role: m.role, active: m.active })));
       if (n === 'dv_candidates') return ok(db.users.filter((u) => !db.dv_members.some((m) => m.user_id === u.id)).map((u) => ({ id: u.id, name: u.name })));
       if (n === 'dv_task_comments') return ok(db.dv_comments.filter((c) => c.task_id === a.p_task).map((c) => ({ id: c.id, author_name: nm(c.author_id), body: c.body, created_at: '2026-12-11T10:00:00Z' })));
@@ -101,6 +106,20 @@ window.supabase = { createClient() {
   A((await p.getByRole('button', { name: 'Відкрити підрозділ' }).count()) === 2, 'у списку по кожному підрозділу є «Відкрити підрозділ»');
   await p.getByRole('button', { name: 'Дошка', exact: true }).click(); await p.waitForTimeout(700);
   A((await p.locator('.bcard select').count()) === 0 && (await p.locator('.bcard').count()) >= 2, 'керівник бачить дошку всіх підрозділів лише для перегляду');
+  await p.getByRole('button', { name: 'Керування' }).click(); await p.waitForTimeout(500);
+  A((await p.locator('body').innerText()).includes('Усі підрозділи') && (await p.getByRole('button', { name: 'Відкрити', exact: true }).count()) === 2, 'адмін: «Керування» показує всі підрозділи');
+  await p.getByRole('button', { name: 'Доступ' }).click(); await p.waitForTimeout(400);
+  await p.locator('select[aria-label="Доступ: Учасник Б"]').selectOption('creator'); await p.waitForTimeout(400);
+  A(await p.evaluate(() => window.__db.acc && window.__db.acc.U3 === 'creator'), 'адмін видає право створювати підрозділи');
+  await p.getByRole('button', { name: 'Усі підрозділи' }).click(); await p.waitForTimeout(400);
+  await p.getByRole('button', { name: 'В архів' }).last().click(); await p.waitForTimeout(600);
+  A(await p.evaluate(() => window.__db.dv_units.find((u) => u.id === 2).archived === true), 'підрозділ відправлено в архів');
+  A((await p.locator('body').innerText()).includes('В архіві'), 'в огляді позначено «В архіві»');
+  await p.getByRole('button', { name: 'Видалити…' }).last().click(); await p.waitForTimeout(300);
+  await p.getByRole('button', { name: 'Видалити назавжди' }).click(); await p.waitForTimeout(500);
+  A(await p.evaluate(() => window.__db.dv_units.length === 2), 'без назви видалення не відбувається');
+  await p.getByRole('textbox', { name: 'Назва для підтвердження' }).fill('Друга'); await p.getByRole('button', { name: 'Видалити назавжди' }).click(); await p.waitForTimeout(600);
+  A(await p.evaluate(() => window.__db.dv_units.length === 1), 'з правильною назвою підрозділ видалено');
   await p.setViewportSize({ width: 390, height: 800 }); await p.waitForTimeout(300);
   A(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 4), 'на 390 px «Усі підрозділи» без горизонтального скролу сторінки');
   await p.screenshot({ path: '/tmp/all390.png', fullPage: false });

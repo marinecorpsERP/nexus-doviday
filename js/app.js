@@ -6,7 +6,7 @@
   const HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
   const EMBED = HASH.get('embed') === '1';
   const ERP_TOKEN = HASH.get('t');
-  const APP_V = 17; // збільшувати разом з ?v= в index.html і version.json
+  const APP_V = 18; // збільшувати разом з ?v= в index.html і version.json
   // Позначка версії й підказка про нову версію (щоб не гадати, чи завантажився свіжий сайт)
   setTimeout(() => {
     const ver = document.createElement('div'); ver.id = 'ver'; ver.textContent = 'версія ' + APP_V; document.body.appendChild(ver);
@@ -120,24 +120,27 @@
     const me = await rpc('dv_me');
     if (!me || !me.length) { view(top(), h('div', { class: 'wrap' }, h('div', { class: 'card' }, h('h2', { text: 'Немає доступу' }), h('p', { text: 'Вашу пошту не знайдено серед активних користувачів системи. Зверніться до адміністратора.' })))); return; }
     S.me = me[0]; S.units = await rpc('dv_my_units');
-    S.unit = (S.unit && S.units.find((u) => u.id === S.unit.id)) || S.units.find((u) => u.active) || S.units[0] || null;
+    S.unit = (S.unit && S.units.find((u) => u.id === S.unit.id)) || S.units.find((u) => u.active && !u.archived) || S.units[0] || null;
     renderMain();
   }
   function renderMain() {
-    const multi = S.units.length > 1;
+    const live = S.units.filter((u) => !u.archived), arch = S.units.filter((u) => u.archived);
+    const multi = live.length > 1;
     if (S.all === undefined) S.all = multi;
     if (!multi) S.all = false;
     const sel = h('select', { 'aria-label': 'Підрозділ', onchange: (e) => { if (e.target.value === 'all') { S.all = true; } else { S.all = false; S.unit = S.units.find((u) => String(u.id) === e.target.value); } S.tab = null; S.open = null; renderMain(); } },
-      multi ? h('option', { value: 'all', selected: S.all, text: 'Усі підрозділи (' + S.units.length + ')' }) : null,
-      ...S.units.map((u) => h('option', { value: u.id, selected: !S.all && S.unit && u.id === S.unit.id, text: u.name + (u.active ? '' : ' (вимкнено)') })));
+      multi ? h('option', { value: 'all', selected: S.all, text: 'Усі підрозділи (' + live.length + ')' }) : null,
+      ...live.map((u) => h('option', { value: u.id, selected: !S.all && S.unit && u.id === S.unit.id, text: u.name + (u.active ? '' : ' (вимкнено)') })),
+      arch.length ? h('optgroup', { label: 'Архів' }, ...arch.map((u) => h('option', { value: u.id, selected: !S.all && S.unit && u.id === S.unit.id, text: u.name }))) : null);
     const head = h('div', { class: 'row', style: 'margin:.2rem 0 .8rem' },
       S.units.length ? h('label', { class: 'grow', style: 'min-width:12rem' }, h('span', { class: 'sr', text: 'Підрозділ' }), sel) : h('p', { class: 'muted grow', text: S.me.can_create ? 'У вас ще немає підрозділів. Створіть перший.' : 'Вас ще не додано до жодного підрозділу. Зверніться до адміністратора.' }),
-      !S.all && S.unit ? chip(ROLE[S.unit.role] || S.unit.role, 'blue') : null, !S.all && S.unit && !S.unit.active ? chip('Вимкнено', 'amber') : null,
+      !S.all && S.unit ? chip(ROLE[S.unit.role] || S.unit.role, 'blue') : null, !S.all && S.unit && S.unit.archived ? chip('В архіві', 'amber') : !S.all && S.unit && !S.unit.active ? chip('Вимкнено', 'amber') : null,
+      S.me.is_admin ? h('button', { class: 'sm', type: 'button', onclick: () => renderAdmin() }, 'Керування') : null,
       S.me.can_create ? h('button', { class: 'pri sm', type: 'button', onclick: renderNewUnit }, ico('plus'), 'Новий підрозділ') : null);
     const body = h('div', { id: 'body' });
     view(top(), h('div', { class: 'wrap' }, head, S.unit ? body : null));
     const fail = (e) => { body.textContent = ''; body.append(h('p', { class: 'err', text: errText(e) })); };
-    if (S.all && S.units.length > 1) renderAll(body).catch(fail);
+    if (S.all && live.length > 1) renderAll(body).catch(fail);
     else if (S.unit) renderUnit(body).catch(fail);
   }
 
@@ -503,7 +506,7 @@
         h('label', { class: 'inl' }, nRem, ' Нагадування тим, хто не подав'), h('label', { class: 'inl' }, nOvr, ' Прострочене й пропущене (зранку)'), h('label', { class: 'inl' }, nSum, ' Зведення керівнику ввечері'), h('label', { class: 'inl' }, nRet, ' Лист виконавцю, коли керівник повертає задачу в роботу')),
       h('div', { class: 'card' }, h('h3', { text: 'Календар' }), h('p', { class: 'muted', text: 'Разові задачі з виконавцем потрапляють у спільний календар ERP, а виконавець отримує запрошення. Повторювані задачі в календар не йдуть. Перенесена задача переїжджає в календарі сама, виконана зникає.' }),
         h('label', { class: 'inl' }, calOn, ' Показувати задачі в календарі'), h('div', { class: 'row' }, field('Час початку (порожньо — на весь день)', calTime), field('Тривалість, хв (якщо вказано час)', calMin))),
-      h('div', { class: 'card' }, save), catsCard(U));
+      h('div', { class: 'card' }, save), catsCard(U), endCard(U));
   }
   function catsCard(U) {
     const list = h('ul', { class: 'plain' });
@@ -662,7 +665,7 @@
 
   // «Усі підрозділи»: одна сторінка замість перебору підрозділів — доповіді за сьогодні, дошка або список задач з усіх підрозділів
   async function renderAll(body) {
-    const units = S.units.filter((u) => u.active);
+    const units = S.units.filter((u) => u.active && !u.archived);
     const groups = await Promise.all(units.map(async (u) => {
       const [cats, sets, people, tasks] = await Promise.all([
         q(sb.from('dv_categories').select('id,title,is_block,active,sort').eq('unit_id', u.id).order('sort').order('id')),
@@ -856,6 +859,68 @@
     cm.append(h('h4', { text: 'Коментарі і історія (' + rows.length + ')' }),
       h('ul', { class: 'plain' }, ...rows.map((c) => h('li', {}, h('b', { text: c.author_name }), ' ', h('span', { class: 'muted', text: new Date(c.created_at).toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' }) }), h('div', { text: c.body })))),
       h('div', { class: 'row' }, h('span', { class: 'grow' }, inp), ok));
+  }
+
+  // ---------- завершення роботи підрозділу: архів і видалення ----------
+  async function refreshUnits() {
+    S.units = await rpc('dv_my_units');
+    S.unit = (S.unit && S.units.find((u) => u.id === S.unit.id)) || S.units.find((u) => u.active && !u.archived) || S.units[0] || null;
+  }
+  function confirmDelete(unit, host, done) {
+    host.textContent = '';
+    const nm = h('input', { type: 'text', maxlength: 120, placeholder: 'Введіть точну назву', 'aria-label': 'Назва для підтвердження' });
+    const ok = h('button', { class: 'pri sm', type: 'button', text: 'Видалити назавжди' }), no = h('button', { class: 'sm', type: 'button', text: 'Скасувати' });
+    no.onclick = () => { host.textContent = ''; };
+    ok.onclick = busy(ok, async () => { await rpc('dv_unit_delete', { p_unit: unit.id, p_confirm: nm.value }); toast('Підрозділ видалено'); await done(); });
+    host.append(h('div', { class: 'card sub' }, h('b', { text: 'Видалити «' + unit.name + '» назавжди?' }),
+      h('p', { class: 'muted', text: 'Разом із підрозділом зникнуть усі його задачі, доповіді, коментарі й налаштування. Відновити не можна. Якщо робота лише завершена — краще архів.' }),
+      h('div', { class: 'row end' }, field('Щоб підтвердити, введіть назву підрозділу', nm, 'grow'), ok, no)));
+    nm.focus();
+  }
+  function endCard(U) {
+    const u = S.units.find((x) => x.id === U.id) || S.unit; const host = h('div');
+    const ar = h('button', { class: 'sm', type: 'button', text: u.archived ? 'Відновити з архіву' : 'Архівувати підрозділ' });
+    ar.onclick = busy(ar, async () => { await rpc('dv_unit_archive', { p_unit: U.id, p_archive: !u.archived }); toast(u.archived ? 'Підрозділ відновлено' : 'Підрозділ в архіві'); await refreshUnits(); S.tab = null; S.all = false; renderMain(); });
+    const del = h('button', { class: 'sm danger', type: 'button', text: 'Видалити назавжди…' });
+    del.onclick = () => confirmDelete(u, host, async () => { await refreshUnits(); S.tab = null; renderMain(); });
+    return h('div', { class: 'card' }, h('h3', { text: 'Завершення роботи' }),
+      h('p', { class: 'muted', text: 'Архів: підрозділ зникає з щоденної роботи, нагадування й календар вимикаються, а всі дані лишаються — їх можна переглянути або повернути. Видалення стирає все без відновлення; його може зробити адміністратор або той, хто створив підрозділ.' }),
+      h('div', { class: 'row' }, ar, del), host);
+  }
+
+  // ---------- керування (адміністратор): усі підрозділи та доступ ----------
+  async function renderAdmin(tabName) {
+    const tab = tabName || S.atab || 'units'; S.atab = tab;
+    const bar = h('div', { class: 'row', style: 'margin:.2rem 0 .8rem' }, h('button', { class: 'sm', type: 'button', text: '← До підрозділів', onclick: renderMain }), h('h2', { class: 'grow', style: 'margin:0', text: 'Керування' }),
+      h('div', { class: 'seg', role: 'group', 'aria-label': 'Розділ' }, ...[['units', 'Усі підрозділи'], ['access', 'Доступ']].map((k) => { const b = h('button', { type: 'button', text: k[1], 'aria-pressed': tab === k[0] ? 'true' : 'false' }); b.classList.toggle('on', tab === k[0]); b.onclick = () => renderAdmin(k[0]); return b; })));
+    const body = h('div'); view(top(), h('div', { class: 'wrap' }, bar, body));
+    const fail = (e) => body.append(h('p', { class: 'err', text: errText(e) }));
+    try {
+      if (tab === 'units') {
+        const rows = await rpc('dv_admin_units');
+        const host = h('div');
+        const reload = async () => { await refreshUnits(); renderAdmin('units'); };
+        body.append(h('p', { class: 'muted', text: 'Усі підрозділи системи, хто їх створив і як вони працюють. Адміністратор бачить і може відкрити будь-який.' }), host);
+        if (!rows.length) body.append(emptyArt('Підрозділів ще немає', 'Створіть перший кнопкою «Новий підрозділ».'));
+        rows.forEach((r) => {
+          const open = h('button', { class: 'sm', type: 'button', text: 'Відкрити' }); open.onclick = () => { S.unit = S.units.find((x) => x.id === r.id) || S.unit; S.all = false; S.tab = null; S.open = null; renderMain(); };
+          const ar = h('button', { class: 'sm', type: 'button', text: r.archived ? 'Відновити' : 'В архів' });
+          ar.onclick = busy(ar, async () => { await rpc('dv_unit_archive', { p_unit: r.id, p_archive: !r.archived }); toast(r.archived ? 'Відновлено' : 'В архіві'); await reload(); });
+          const del = h('button', { class: 'sm danger', type: 'button', text: 'Видалити…' }); del.onclick = () => confirmDelete(r, host, reload);
+          body.append(h('div', { class: 'card' + (r.archived ? ' dim' : '') }, h('div', { class: 'row' }, h('b', { class: 'grow', text: r.name }), r.archived ? chip('В архіві', 'amber') : !r.active ? chip('Вимкнено', 'amber') : null, open, ar, del),
+            h('div', { class: 'muted', text: 'Створив: ' + r.created_by_name + ' · керівники: ' + r.heads + ' · учасників: ' + r.members + ' · активних задач: ' + r.open_tasks + ' · доповідей за 7 днів: ' + r.reports_7d + ' · остання: ' + (r.last_report ? fmt(r.last_report) : '—') })));
+        });
+      } else {
+        const list = await rpc('dv_access_list');
+        body.append(h('div', { class: 'card' }, h('p', { class: 'muted', text: '«Створює підрозділи» — людина може створювати власні підрозділи й бачить лише їх. «Адміністратор» — бачить усі підрозділи й керує ними. Адміністратори ERP мають повний доступ завжди.' })));
+        list.forEach((u) => {
+          const sel = h('select', { 'aria-label': 'Доступ: ' + u.name, disabled: u.system_role === 'admin' },
+            h('option', { value: '', text: 'Звичайний' }), h('option', { value: 'creator', selected: u.level === 'creator', text: 'Створює підрозділи' }), h('option', { value: 'admin', selected: u.level === 'admin', text: 'Адміністратор' }));
+          sel.onchange = async () => { try { await rpc('dv_access_set', { p_user: u.user_id, p_level: sel.value }); toast('Збережено'); } catch (e) { toast('⚠ ' + errText(e), 6000); renderAdmin('access'); } };
+          body.append(h('div', { class: 'card row' }, h('b', { class: 'grow', text: u.name }), u.system_role === 'admin' ? chip('Адміністратор ERP', 'blue') : null, sel));
+        });
+      }
+    } catch (e) { fail(e); }
   }
 
   // ---------- новий підрозділ ----------
