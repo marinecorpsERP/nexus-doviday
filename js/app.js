@@ -6,7 +6,7 @@
   const HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
   const EMBED = HASH.get('embed') === '1';
   const ERP_TOKEN = HASH.get('t');
-  const APP_V = 16; // збільшувати разом з ?v= в index.html і version.json
+  const APP_V = 17; // збільшувати разом з ?v= в index.html і version.json
   // Позначка версії й підказка про нову версію (щоб не гадати, чи завантажився свіжий сайт)
   setTimeout(() => {
     const ver = document.createElement('div'); ver.id = 'ver'; ver.textContent = 'версія ' + APP_V; document.body.appendChild(ver);
@@ -315,7 +315,7 @@
       const submitted = rep && rep.status === 'submitted';
       const b1 = h('button', { type: 'button' }, ico('pen'), 'Зберегти чернетку'); b1.onclick = go(false, b1, 'Чернетку збережено');
       const b2 = h('button', { class: 'pri', type: 'button' }, ico('check'), submitted ? 'Зберегти зміни' : 'Подати доповідь'); b2.onclick = go(true, b2, submitted ? 'Зміни збережено' : 'Доповідь подано');
-      box.append(h('div', { class: 'card bar' }, submitted ? null : b1, b2, h('span', { class: 'muted', text: U.kv.require_results === '0' ? '' : 'Для здачі потрібен результат по кожній задачі дня.' })));
+      box.append(h('div', { class: 'card bar' }, submitted ? null : b1, b2, h('span', { class: 'muted', text: U.kv.require_results === '0' || submitted || !plan.length ? '' : 'Для здачі потрібен результат по кожній задачі дня.' })));
     }
     // коментарі та історія
     if (rep) {
