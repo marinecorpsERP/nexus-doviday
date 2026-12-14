@@ -423,7 +423,7 @@
     const back = h('input', { type: 'number', min: 0, max: 30, value: kv.back_days || '2' });
     const req = h('input', { type: 'checkbox', checked: (kv.require_results || '1') === '1' });
     const en = h('input', { type: 'checkbox', checked: (kv.enabled || '1') === '1' });
-    const nf = (k) => h('input', { type: 'checkbox', checked: (kv[k] || '1') === '1' }); const nRem = nf('notify_remind'), nOvr = nf('notify_overdue'), nSum = nf('notify_summary');
+    const nf = (k) => h('input', { type: 'checkbox', checked: (kv[k] || '1') === '1' }); const nRem = nf('notify_remind'), nOvr = nf('notify_overdue'), nSum = nf('notify_summary'), nRet = nf('notify_return');
     const calOn = h('input', { type: 'checkbox', checked: (kv.calendar_sync || '1') === '1' });
     const calTime = h('input', { type: 'time', value: kv.calendar_time || '' }); const calMin = h('input', { type: 'number', min: 5, max: 480, step: 5, value: kv.calendar_minutes || '30' });
     const save = h('button', { class: 'pri', type: 'button', text: 'Зберегти налаштування' });
@@ -436,7 +436,7 @@
       const bd = Number(back.value); if (!(bd >= 0 && bd <= 30)) throw new Error('Заднім числом: від 0 до 30 днів');
       if (!rem.value || !ovr.value || !sum.value) throw new Error('Вкажіть час нагадувань');
       await q(sb.from('dv_units').update({ name: n, active: act.checked }).eq('id', U.id));
-      const rows = [['remind_time', rem.value], ['overdue_time', ovr.value], ['summary_time', sum.value], ['work_days', days.join(',')], ['off_days', offs.join(',')], ['back_days', String(bd)], ['require_results', req.checked ? '1' : '0'], ['enabled', en.checked ? '1' : '0'], ['notify_remind', nRem.checked ? '1' : '0'], ['notify_overdue', nOvr.checked ? '1' : '0'], ['notify_summary', nSum.checked ? '1' : '0'], ['calendar_sync', calOn.checked ? '1' : '0'], ['calendar_time', calTime.value || ''], ['calendar_minutes', String(Math.min(480, Math.max(5, Number(calMin.value) || 30)))]]
+      const rows = [['remind_time', rem.value], ['overdue_time', ovr.value], ['summary_time', sum.value], ['work_days', days.join(',')], ['off_days', offs.join(',')], ['back_days', String(bd)], ['require_results', req.checked ? '1' : '0'], ['enabled', en.checked ? '1' : '0'], ['notify_remind', nRem.checked ? '1' : '0'], ['notify_overdue', nOvr.checked ? '1' : '0'], ['notify_summary', nSum.checked ? '1' : '0'], ['notify_return', nRet.checked ? '1' : '0'], ['calendar_sync', calOn.checked ? '1' : '0'], ['calendar_time', calTime.value || ''], ['calendar_minutes', String(Math.min(480, Math.max(5, Number(calMin.value) || 30)))]]
         .map((r) => ({ unit_id: U.id, key: r[0], value: r[1] }));
       await q(sb.from('dv_settings').upsert(rows, { onConflict: 'unit_id,key' }));
       const u = S.units.find((x) => x.id === U.id); if (u) { u.name = n; u.active = act.checked; }
@@ -449,7 +449,7 @@
         h('div', { class: 'field-block' }, h('span', { class: 'lbl', text: 'Робочі дні' }), h('div', { class: 'row' }, ...wds)),
         field('Вихідні (святкові) дати', off), field('Скільки днів назад можна здати доповідь', back),
         h('label', { class: 'inl' }, req, ' Вимагати результат по кожній задачі дня'), h('br'), h('label', { class: 'inl' }, en, ' Листи й нагадування увімкнені'), h('div', { class: 'lbl', text: 'Які листи надсилати' }),
-        h('label', { class: 'inl' }, nRem, ' Нагадування тим, хто не подав'), h('label', { class: 'inl' }, nOvr, ' Прострочене й пропущене (зранку)'), h('label', { class: 'inl' }, nSum, ' Зведення керівнику ввечері')),
+        h('label', { class: 'inl' }, nRem, ' Нагадування тим, хто не подав'), h('label', { class: 'inl' }, nOvr, ' Прострочене й пропущене (зранку)'), h('label', { class: 'inl' }, nSum, ' Зведення керівнику ввечері'), h('label', { class: 'inl' }, nRet, ' Лист виконавцю, коли керівник повертає задачу в роботу')),
       h('div', { class: 'card' }, h('h3', { text: 'Календар' }), h('p', { class: 'muted', text: 'Разові задачі з виконавцем потрапляють у спільний календар ERP, а виконавець отримує запрошення. Повторювані задачі в календар не йдуть. Перенесена задача переїжджає в календарі сама, виконана зникає.' }),
         h('label', { class: 'inl' }, calOn, ' Показувати задачі в календарі'), h('div', { class: 'row' }, field('Час початку (порожньо — на весь день)', calTime), field('Тривалість, хв (якщо вказано час)', calMin))),
       h('div', { class: 'card' }, save), catsCard(U));
@@ -525,7 +525,7 @@
     const place = (x, target) => {
       host.textContent = '';
       if (target === colOf(x)) return;
-      if (target === 'work') { toast('Повернути в роботу не можна: оберіть інший результат'); return; }
+      if (target === 'work') { if (!x.result || boss) return; rpc('dv_task_reopen', { p_task: x.task_id, p_user: x.who, p_day: day, p_comment: '' }).then(() => { toast('Повернуто в роботу'); return U.reload(); }).catch((e) => toast('⚠ ' + errText(e), 6000)); return; }
       if (x.future && target === 'no') { toast('Майбутню задачу можна лише виконати достроково або перенести'); return; }
       if (target === 'moved' && x.for_all) { toast('Задачу «для всіх» не переносять: оберіть «Не виконано» з поясненням'); return; }
       if (target === 'done') { rpc('dv_task_result', { p_task: x.task_id, p_result: 'done', p_note: '' }).then(() => { toast('Виконано'); return U.reload(); }).catch((e) => toast('⚠ ' + errText(e), 6000)); return; }
@@ -542,16 +542,28 @@
       host.append(h('div', { class: 'card sub' }, h('b', { text: (target === 'moved' ? 'Перенести: ' : 'Не виконано: ') + x.title }), h('div', { class: 'row end' }, d ? field('Нова дата', d) : null, field('Пояснення', note, 'grow'), ok, no)));
       note.focus();
     };
+    const cn = {}; U.cats.forEach((c) => { cn[c.id] = c.title; });
+    const openCard = (x) => {
+      const t = tasks.find((y) => y.id === x.task_id); if (!t) return;
+      host.textContent = '';
+      const det = taskItem(U, t, pn, cn, boss); det.open = true;
+      const close = h('button', { class: 'sm', type: 'button', text: 'Закрити картку' }); close.onclick = () => { host.textContent = ''; };
+      host.append(h('div', { class: 'card sub' }, h('div', { class: 'row' }, h('b', { class: 'grow', text: 'Картка задачі' }), close), det));
+      host.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
     const card = (x, canMove) => {
       const c = h('div', { class: 'bcard' + (x.future ? ' fut' : ''), draggable: canMove ? 'true' : 'false' },
         h('b', { text: x.title }),
         h('div', { class: 'row' }, x.overdue ? chip('прострочена', 'red') : null, x.future ? chip('на ' + fmt(x.date_from)) : null, x.priority ? chip(PRI[x.priority], x.priority === 2 ? 'amber' : 'blue') : null,
           x.repeat && x.repeat !== 'none' ? chip(x.repeat === 'daily' ? 'щодня' : 'щотижня') : null, boss ? chip(pn[x.who] || '—', 'green') : null, x.moved_to ? chip('на ' + fmt(x.moved_to)) : null, x.result === 'part' ? chip('частково (раніше)', 'amber') : null),
         x.note ? h('p', { class: 'muted', style: 'margin:.2rem 0 0', text: x.note }) : null);
+      c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Відкрити задачу: ' + x.title);
+      c.addEventListener('click', (e) => { if (e.target.closest('select,option,input,button')) return; openCard(x); });
+      c.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === c) { e.preventDefault(); openCard(x); } });
       if (canMove) {
         c.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', String(x.task_id) + '|' + x.who); e.dataTransfer.effectAllowed = 'move'; c.classList.add('drag'); });
         c.addEventListener('dragend', () => c.classList.remove('drag'));
-        const mv = h('select', { 'aria-label': 'Перемістити в…' }, h('option', { value: '', text: 'Перемістити в…' }), ...COLS.filter((k) => k[0] !== colOf(x) && k[0] !== 'work' && !(x.future && k[0] === 'no') && !(k[0] === 'moved' && (x.for_all || (x.repeat && x.repeat !== 'none')))).map((k) => h('option', { value: k[0], text: k[1] })));
+        const mv = h('select', { 'aria-label': 'Перемістити в…' }, h('option', { value: '', text: 'Перемістити в…' }), ...COLS.filter((k) => k[0] !== colOf(x) && (k[0] !== 'work' || x.result) && !(x.future && k[0] === 'no') && !(k[0] === 'moved' && (x.for_all || (x.repeat && x.repeat !== 'none')))).map((k) => h('option', { value: k[0], text: k[1] })));
         mv.onchange = () => { const v = mv.value; mv.value = ''; if (v) place(x, v); };
         c.append(mv);
       }
@@ -653,7 +665,9 @@
         acts.append(h('button', { class: 'sm', type: 'button', text: 'Передати…', onclick: () => { host.textContent = ''; host.append(reassignForm(U, t, reload)); } }));
       }
       if (t.status === 'active' && t.repeat === 'none' && (boss || mine) && !quick) acts.append(h('button', { class: 'sm', type: 'button', text: 'Перенести…', onclick: () => { host.textContent = ''; host.append(moveForm(t, reload)); } }));
-      inner.append(resBox, acts, host, cm);
+      const rsBox = h('div');
+      try { await drawResults(rsBox, U, t, reload, boss); } catch (e) { /* результатів немає або недоступні */ }
+      inner.append(resBox, rsBox, acts, host, cm);
       await drawComments(cm, t);
     });
     return det;
@@ -691,6 +705,22 @@
       h('p', { class: 'muted', text: 'Це чернетка доповіді дня — ті самі результати, що у вкладці «Доповідь». Результат можна змінити до кінця дня; якщо скасувати перенесення, задача повернеться на попередню дату.' })));
     draw();
     return true;
+  }
+  // Результати задачі по днях і повернення в роботу (виконавець — свої, керівник — будь-чиї, з обов'язковим коментарем)
+  async function drawResults(box, U, t, reload, boss) {
+    const rows = ((await rpc('dv_task_results', { p_task: t.id })) || []).filter((r) => r.result);
+    if (!rows.length) return;
+    const back = Number((U.kv && U.kv.back_days) || 2);
+    const minDay = addDays(today(), -back);
+    const cm = h('input', { type: 'text', maxlength: 500, placeholder: boss ? 'Коментар для виконавця (обовʼязково): що саме не доділано' : 'Коментар (необовʼязково)', 'aria-label': 'Коментар до повернення' });
+    const list = h('ul', { class: 'plain' });
+    rows.forEach((r) => {
+      const can = boss || r.day >= minDay;
+      const b = h('button', { class: 'sm', type: 'button', text: 'Повернути в роботу' }); b.disabled = !can; if (!can) b.title = 'Минуло забагато днів';
+      b.onclick = busy(b, async () => { await rpc('dv_task_reopen', { p_task: t.id, p_user: r.user_id, p_day: r.day, p_comment: cm.value }); toast('Повернуто в роботу'); await reload(); });
+      list.append(h('li', { class: 'row' }, h('span', { class: 'grow', text: fmt(r.day) + (boss ? ' · ' + r.name : '') + ': ' + (RESN[r.result] || r.result) + (r.moved_to ? ' → ' + fmt(r.moved_to) : '') + (r.note ? ' — ' + r.note : '') }), b));
+    });
+    box.append(h('div', { class: 'sub' }, h('div', { class: 'lbl', text: 'Результати та повернення в роботу' }), list, field('Коментар', cm)));
   }
   const stBtn = (t, st, txt, reload) => { const b = h('button', { class: 'sm', type: 'button', text: txt }); b.onclick = busy(b, async () => { await q(sb.from('dv_tasks').update({ status: st }).eq('id', t.id)); toast('Готово'); await reload(); }); return b; };
   function moveForm(t, reload) {
