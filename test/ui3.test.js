@@ -39,6 +39,8 @@ window.supabase = { createClient() {
     rpc: (n, a) => {
       if (n === 'dv_me') return ok([{ id: me, name: nm(me), role: isBoss() ? 'manager' : 'member', can_create: isBoss(), is_admin: isBoss() }]);
       if (n === 'dv_my_units') return ok(db.dv_units.map((u) => ({ id: u.id, name: u.name, active: u.active, role: isBoss() ? 'head' : 'member', archived: !!u.archived })));
+      if (n === 'dv_dashboard') return ok(db.dv_units.filter((u) => !u.archived).map((u, i) => ({ r_unit: u.id, r_name: u.name, r_role: isBoss() ? 'head' : 'member', r_active: u.active, r_archived: false, r_workday: true,
+        r_members: isBoss() ? 3 : 1, r_submitted: isBoss() ? 1 : 0, r_drafts: 0, r_open: 1, r_overdue: i === 0 ? 2 : 0, r_done: 1, r_no: 0, r_moved: 0, r_rate7: 60 })));
       if (n === 'dv_admin_units') return ok(db.dv_units.map((u) => ({ id: u.id, name: u.name, active: u.active, archived: !!u.archived, created_by_name: 'Адмін', created_at: '2026-12-01T00:00:00Z', heads: 'Керівник Т', members: 2, open_tasks: 3, reports_7d: 1, last_report: null })));
       if (n === 'dv_unit_archive') { const u = db.dv_units.find((x) => x.id === a.p_unit); u.archived = a.p_archive; u.active = !a.p_archive; return ok(null); }
       if (n === 'dv_unit_delete') { const u = db.dv_units.find((x) => x.id === a.p_unit); if (u.name !== a.p_confirm) return err('Для видалення введіть точну назву підрозділу'); db.dv_units = db.dv_units.filter((x) => x.id !== a.p_unit); return ok(null); }
@@ -85,6 +87,9 @@ window.supabase = { createClient() {
   const txt = async () => p.locator('body').innerText();
   A((await txt()).includes('Доповіді за сьогодні') && (await p.locator('button.rep').count()) === 2, 'за замовчуванням відкрито «Усі підрозділи» з рядком доповідей за сьогодні (2 підрозділи)');
   A((await p.locator('select[aria-label="Підрозділ"]').first().inputValue()) === 'all', 'у селекторі обрано «Усі підрозділи»');
+  A((await p.locator('.dunit').count()) === 2 && (await txt()).includes('моїх задач на сьогодні'), 'за замовчуванням — «Дашборд»: картка на кожен підрозділ і зведення «моїх задач»');
+  A((await p.locator('.dunit').first().innerText()).includes('прострочено 2'), 'підрозділ із простроченими — першим і з червоним чипом');
+  await p.getByRole('button', { name: 'Список', exact: true }).click(); await p.waitForTimeout(500);
   A((await txt()).includes('Підготувати список') && (await txt()).includes('Задача другого підрозділу') && !(await txt()).includes('Чужа задача Б'), 'у списку задачі з обох підрозділів, чужих немає');
   await p.getByRole('button', { name: 'Дошка', exact: true }).click(); await p.waitForTimeout(700);
   A((await p.locator('.bcard .chip.unit').count()) >= 2, 'на дошці кожна картка підписана підрозділом');
@@ -102,6 +107,11 @@ window.supabase = { createClient() {
   // ---- керівник у двох підрозділах ----
   p = await open('head');
   A((await p.locator('select[aria-label="Підрозділ"]').first().inputValue()) === 'all', 'керівник теж починає з «Усіх підрозділів»');
+  A((await txt()).includes('доповідей подано сьогодні') && (await txt()).includes('Доповіді: 1 з 3') && (await p.locator('.dunit .bar').count()) === 2, 'керівник: зведення і «Доповіді: 1 з 3» з індикатором на кожному підрозділі');
+  await p.locator('.dunit').first().getByRole('button', { name: 'Відкрити' }).click(); await p.waitForTimeout(600);
+  A((await p.getByRole('tab').allInnerTexts()).includes('Журнал'), 'з дашборда відкривається підрозділ');
+  await p.locator('select[aria-label="Підрозділ"]').first().selectOption('all'); await p.waitForTimeout(500);
+  await p.getByRole('button', { name: 'Список', exact: true }).click(); await p.waitForTimeout(500);
   A((await p.locator('button.rep').count()) === 0, 'у керівника немає рядка власних доповідей');
   A((await p.getByRole('button', { name: 'Відкрити підрозділ' }).count()) === 2, 'у списку по кожному підрозділу є «Відкрити підрозділ»');
   await p.getByRole('button', { name: 'Дошка', exact: true }).click(); await p.waitForTimeout(700);

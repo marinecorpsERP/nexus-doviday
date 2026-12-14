@@ -139,3 +139,4 @@ button.res.lnk:not(:disabled):hover, button.res.lnk:focus-visible { background:r
 button.res.lnk:disabled { cursor:default; opacity:.6; }
 button.chip.lnk { cursor:pointer; font:inherit; } button.chip.lnk:hover, button.chip.lnk:focus-visible { box-shadow:0 0 0 2px rgba(31,95,174,.3); }
 .danger { border-color:var(--bad); color:var(--bad); } .card.dim { opacity:.7; }
+.kpi .k.bad b { color: var(--bad); } .dunit .bar { height: 8px; border-radius: 4px; background: rgba(120,130,140,.25); overflow: hidden; margin: .35rem 0; } .dunit .bar i { display: block; height: 100%; background: var(--ok); }
