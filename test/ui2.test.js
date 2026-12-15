@@ -13,8 +13,8 @@ window.supabase = { createClient() {
     dv_units: [{ id: 1, name: 'Команда', active: true }],
     dv_tasks: [
       { id: 1, unit_id: 1, assignee_id: null, title: 'Щоденний звіт усім', description: '', category_id: 1, priority: 0, kind: 'standing', repeat: 'daily', repeat_dow: null, date_from: '2026-12-01', date_to: null, status: 'active' },
-      { id: 2, unit_id: 1, assignee_id: 'U2', title: 'Підготувати список', description: 'до п’ятниці', category_id: null, priority: 1, kind: 'standing', repeat: 'none', repeat_dow: null, date_from: '2026-12-15', date_to: null, status: 'active' },
-      { id: 3, unit_id: 1, assignee_id: 'U3', title: 'Чужа задача Б', description: '', category_id: null, priority: 0, kind: 'standing', repeat: 'none', repeat_dow: null, date_from: '2026-12-16', date_to: null, status: 'active' }],
+      { id: 2, unit_id: 1, assignee_id: 'U2', title: 'Підготувати список', description: 'до п’ятниці', category_id: null, priority: 1, kind: 'standing', repeat: 'none', repeat_dow: null, date_from: new Date(Date.now() + 864e5).toLocaleDateString('sv'), date_to: null, status: 'active' },
+      { id: 3, unit_id: 1, assignee_id: 'U3', title: 'Чужа задача Б', description: '', category_id: null, priority: 0, kind: 'standing', repeat: 'none', repeat_dow: null, date_from: new Date(Date.now() + 2 * 864e5).toLocaleDateString('sv'), date_to: null, status: 'active' }],
     dv_reports: [{ id: 1, unit_id: 1, user_id: 'U2', day: new Date(Date.now() - 864e5).toLocaleDateString('sv'), status: 'submitted', submitted_at: new Date().toISOString() }],
     dv_report_blocks: [{ report_id: 1, category_id: 1, text: 'Зустрівся з ГО «Альфа»', links: ['https://example.org/x'] }],
     dv_report_tasks: [{ report_id: 1, task_id: 2, result: 'done', note: null, moved_to: null }],
@@ -65,6 +65,7 @@ window.supabase = { createClient() {
       if (n === 'dv_analytics') return ok(db.dv_members.filter((m) => m.role === 'member').map((m) => ({ user_id: m.user_id, name: nm(m.user_id), active: m.active, submitted: db.dv_reports.filter((r) => r.user_id === m.user_id && r.status === 'submitted').length, late: 0, drafts: 0, done: 1, part: 0, undone: 0, moved: 0, blocks_filled: 1, expected: 5 })));
       return ok(null);
     }, from }; } };`;
+const DAY = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv'); // дати тесту відносно «сьогодні»
 (async () => {
   const browser = await chromium.launch(); const errors = []; const A = (c, m) => { if (!c) { errors.push('ASSERT: ' + m); console.log('✗', m); } else console.log('✓', m); };
   async function open(role) {
@@ -121,9 +122,9 @@ window.supabase = { createClient() {
   await p.locator('details.task', { hasText: 'Підготувати список' }).locator('summary').click(); await p.waitForTimeout(400);
   await p.getByRole('button', { name: 'Перенести…' }).click(); await p.getByRole('button', { name: 'Перенести', exact: true }).click(); await p.waitForTimeout(300);
   A(await p.getByText('Вкажіть причину перенесення').isVisible(), 'перенесення без причини відхилено');
-  await p.fill('input[aria-label="Причина"]', 'немає даних'); await p.locator('input[aria-label="Нова дата"]').fill('2026-12-18');
+  await p.fill('input[aria-label="Причина"]', 'немає даних'); await p.locator('input[aria-label="Нова дата"]').fill(DAY(3));
   await p.getByRole('button', { name: 'Перенести', exact: true }).click(); await p.waitForTimeout(500);
-  A((await p.evaluate(() => window.__db.dv_tasks[1].date_from)) === '2026-12-18', 'дату перенесено');
+  A((await p.evaluate(() => window.__db.dv_tasks[1].date_from)) === DAY(3), 'дату перенесено');
   await p.locator('details.task', { hasText: 'Підготувати список' }).locator('summary').click(); await p.waitForTimeout(400);
   A(await p.getByText('Причина: немає даних').isVisible(), 'причина перенесення видна в історії');
   await p.getByRole('button', { name: 'Передати…' }).click(); await p.locator('select[aria-label="Кому"]').selectOption('U3'); await p.fill('input[aria-label="Причина"]', 'відпустка'); await p.getByRole('button', { name: 'Передати', exact: true }).click(); await p.waitForTimeout(500);
