@@ -6,7 +6,7 @@
   const HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
   const EMBED = HASH.get('embed') === '1';
   const ERP_TOKEN = HASH.get('t');
-  const APP_V = 20; // збільшувати разом з ?v= в index.html і version.json
+  const APP_V = 21; // збільшувати разом з ?v= в index.html і version.json
   // Позначка версії й підказка про нову версію (щоб не гадати, чи завантажився свіжий сайт)
   setTimeout(() => {
     const ver = document.createElement('div'); ver.id = 'ver'; ver.textContent = 'версія ' + APP_V; document.body.appendChild(ver);
@@ -702,7 +702,8 @@
     if (S.aview === 'board') { await drawBoardMulti(body, gs, { multi: true, reload: () => renderAll(body) }); return; }
     gs.forEach((g) => {
       const rows = g.tasks.filter((t) => t.status === 'active');
-      const sec = h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', { class: 'grow', text: g.name + ' · ' + rows.length }), chip(ROLE[g.unit.role] || g.unit.role, 'blue'), h('button', { class: 'sm', type: 'button', text: 'Відкрити підрозділ', onclick: () => goUnit(g.unit, g.boss ? 'tasks' : 'report') })));
+      const head = clickable(h('div', { class: 'row' }, h('h3', { class: 'grow', text: g.name + ' · ' + rows.length }), chip(ROLE[g.unit.role] || g.unit.role, 'blue'), h('span', { class: 'go', 'aria-hidden': 'true', text: '›' })), () => goUnit(g.unit, g.boss ? 'tasks' : 'report'), 'Відкрити підрозділ ' + g.name);
+      const sec = h('div', { class: 'card' }, head);
       if (!rows.length) sec.append(h('p', { class: 'muted', text: 'Активних задач немає.' }));
       rows.forEach((t) => sec.append(taskItem(g.U, t, g.pn, g.cn, g.boss)));
       body.append(sec);
@@ -862,6 +863,14 @@
       h('div', { class: 'row' }, h('span', { class: 'grow' }, inp), ok));
   }
 
+  // Робить елемент клікабельним цілком (миша, Enter/Пробіл); кліки по вкладених кнопках і полях не перехоплює.
+  function clickable(el, fn, label) {
+    el.classList.add('clk'); el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', label);
+    el.addEventListener('click', (e) => { if (e.target.closest('button,select,input,a,textarea')) return; fn(); });
+    el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === el) { e.preventDefault(); fn(); } });
+    return el;
+  }
+
   // ---------- загальний дашборд по підрозділах ----------
   async function drawDash(body, groups, goUnit) {
     const rows = await rpc('dv_dashboard');
@@ -887,16 +896,15 @@
     const score = (r) => (r.r_overdue || 0) * 100 + (r.r_workday ? Math.max(0, r.r_members - r.r_submitted) : 0);
     live.slice().sort((a, b) => score(b) - score(a) || a.r_name.localeCompare(b.r_name, 'uk')).forEach((r) => {
       const isBoss = boss(r), pct = r.r_members && r.r_workday ? Math.round(100 * r.r_submitted / r.r_members) : 0;
-      const open = h('button', { class: 'sm', type: 'button', text: 'Відкрити' });
-      open.onclick = () => { const g = byId[r.r_unit]; if (g) goUnit(g.unit, isBoss ? 'journal' : 'report'); };
+      const open = () => { const g = byId[r.r_unit]; if (g) goUnit(g.unit, isBoss ? 'journal' : 'report'); };
       const rep = r.r_workday
         ? (isBoss ? 'Доповіді: ' + r.r_submitted + ' з ' + r.r_members + (r.r_drafts ? ' · чернеток ' + r.r_drafts : '') : (r.r_submitted ? 'Доповідь подано' : r.r_drafts ? 'Доповідь: чернетка' : 'Доповідь не подано'))
         : 'Сьогодні вихідний';
-      body.append(h('div', { class: 'card dunit' },
-        h('div', { class: 'row' }, h('b', { class: 'grow', text: r.r_name }), chip(ROLE[r.r_role] || r.r_role, 'blue'), open),
+      body.append(clickable(h('div', { class: 'card dunit' },
+        h('div', { class: 'row' }, h('b', { class: 'grow', text: r.r_name }), chip(ROLE[r.r_role] || r.r_role, 'blue'), h('span', { class: 'go', 'aria-hidden': 'true', text: '›' })),
         h('div', { class: 'row' }, h('span', { text: rep }), r.r_rate7 !== null && r.r_rate7 !== undefined ? h('span', { class: 'muted', text: 'за 7 днів: ' + r.r_rate7 + '%' }) : null),
         isBoss && r.r_workday ? h('div', { class: 'bar', role: 'img', 'aria-label': 'Подано ' + pct + '%' }, h('i', { style: 'width:' + pct + '%' })) : null,
-        h('div', { class: 'row' }, r.r_overdue ? chip('прострочено ' + r.r_overdue, 'red') : null, chip('в роботі ' + r.r_open), chip('виконано ' + r.r_done, 'green'), r.r_no ? chip('не виконано ' + r.r_no, 'amber') : null, r.r_moved ? chip('перенесено ' + r.r_moved) : null)));
+        h('div', { class: 'row' }, r.r_overdue ? chip('прострочено ' + r.r_overdue, 'red') : null, chip('в роботі ' + r.r_open), chip('виконано ' + r.r_done, 'green'), r.r_no ? chip('не виконано ' + r.r_no, 'amber') : null, r.r_moved ? chip('перенесено ' + r.r_moved) : null)), open, 'Відкрити підрозділ ' + r.r_name));
     });
     if (!live.length) body.append(emptyArt('Підрозділів немає', 'Вас ще не додано до жодного активного підрозділу.'));
     const arch = rows.filter((r) => r.r_archived || !r.r_active);
@@ -945,11 +953,11 @@
         body.append(h('p', { class: 'muted', text: 'Усі підрозділи системи, хто їх створив і як вони працюють. Адміністратор бачить і може відкрити будь-який.' }), host);
         if (!rows.length) body.append(emptyArt('Підрозділів ще немає', 'Створіть перший кнопкою «Новий підрозділ».'));
         rows.forEach((r) => {
-          const open = h('button', { class: 'sm', type: 'button', text: 'Відкрити' }); open.onclick = () => { S.unit = S.units.find((x) => x.id === r.id) || S.unit; S.all = false; S.tab = null; S.open = null; renderMain(); };
+          const open = () => { S.unit = S.units.find((x) => x.id === r.id) || S.unit; S.all = false; S.tab = null; S.open = null; renderMain(); };
           const ar = h('button', { class: 'sm', type: 'button', text: r.archived ? 'Відновити' : 'В архів' });
           ar.onclick = busy(ar, async () => { await rpc('dv_unit_archive', { p_unit: r.id, p_archive: !r.archived }); toast(r.archived ? 'Відновлено' : 'В архіві'); await reload(); });
           const del = h('button', { class: 'sm danger', type: 'button', text: 'Видалити…' }); del.onclick = () => confirmDelete(r, host, reload);
-          body.append(h('div', { class: 'card' + (r.archived ? ' dim' : '') }, h('div', { class: 'row' }, h('b', { class: 'grow', text: r.name }), r.archived ? chip('В архіві', 'amber') : !r.active ? chip('Вимкнено', 'amber') : null, open, ar, del),
+          body.append(h('div', { class: 'card' + (r.archived ? ' dim' : '') }, clickable(h('div', { class: 'row' }, h('b', { class: 'grow', text: r.name }), r.archived ? chip('В архіві', 'amber') : !r.active ? chip('Вимкнено', 'amber') : null, ar, del), open, 'Відкрити підрозділ ' + r.name),
             h('div', { class: 'muted', text: 'Створив: ' + r.created_by_name + ' · керівники: ' + r.heads + ' · учасників: ' + r.members + ' · активних задач: ' + r.open_tasks + ' · доповідей за 7 днів: ' + r.reports_7d + ' · остання: ' + (r.last_report ? fmt(r.last_report) : '—') })));
         });
       } else {
