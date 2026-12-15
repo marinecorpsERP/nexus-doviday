@@ -6,7 +6,7 @@
   const HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
   const EMBED = HASH.get('embed') === '1';
   const ERP_TOKEN = HASH.get('t');
-  const APP_V = 22; // збільшувати разом з ?v= в index.html і version.json
+  const APP_V = 23; // збільшувати разом з ?v= в index.html і version.json
   // Позначка версії й підказка про нову версію (щоб не гадати, чи завантажився свіжий сайт)
   setTimeout(() => {
     const ver = document.createElement('div'); ver.id = 'ver'; ver.textContent = 'версія ' + APP_V; document.body.appendChild(ver);
@@ -122,7 +122,7 @@
 
   // ---------- каркас ----------
   function top() {
-    return h('div', { class: 'top' }, h('div', { class: 'top-in' }, h('div', { class: 'brand' }, h('span', { class: 'logo' }, ico('anchor')), 'Доповіді'),
+    return h('div', { class: 'top' }, h('div', { class: 'top-in' }, h('div', { class: 'brand' + (S.goAll ? ' clk' : ''), onclick: () => { if (S.goAll) S.goAll(); }, title: S.goAll ? 'До дашборду всіх підрозділів' : null }, h('span', { class: 'logo' }, ico('anchor')), 'Доповіді'),
       h('div', { class: 'who' }, h('button', { class: 'ico sm', type: 'button', 'aria-label': 'Колірна гама', title: 'Колірна гама', onclick: themeMenu }, ico('palette')),
         S.me ? h('span', { class: 'ava', 'aria-hidden': 'true', text: initials(S.me.name) }) : null, S.me ? h('span', { class: 'nm', text: S.me.name }) : null,
         EMBED ? null : h('button', { class: 'ico sm', type: 'button', 'aria-label': 'Вийти', title: 'Вийти', onclick: signOut }, ico('logout')))), h('div', { class: 'stripe' }));
@@ -143,7 +143,9 @@
       multi ? h('option', { value: 'all', selected: S.all, text: 'Усі підрозділи (' + live.length + ')' }) : null,
       ...live.map((u) => h('option', { value: u.id, selected: !S.all && S.unit && u.id === S.unit.id, text: u.name + (u.active ? '' : ' (вимкнено)') })),
       arch.length ? h('optgroup', { label: 'Архів' }, ...arch.map((u) => h('option', { value: u.id, selected: !S.all && S.unit && u.id === S.unit.id, text: u.name }))) : null);
+    S.goAll = multi ? () => { S.all = true; S.aview = 'dash'; S.tab = null; S.open = null; renderMain(); } : null;
     const head = h('div', { class: 'row', style: 'margin:.2rem 0 .8rem' },
+      multi && !S.all ? h('button', { class: 'sm', type: 'button', onclick: () => S.goAll() }, '‹ Усі підрозділи · дашборд') : null,
       S.units.length ? h('label', { class: 'grow', style: 'min-width:12rem' }, h('span', { class: 'sr', text: 'Підрозділ' }), sel) : h('p', { class: 'muted grow', text: S.me.can_create ? 'У вас ще немає підрозділів. Створіть перший.' : 'Вас ще не додано до жодного підрозділу. Зверніться до адміністратора.' }),
       !S.all && S.unit ? chip(ROLE[S.unit.role] || S.unit.role, 'blue') : null, !S.all && S.unit && S.unit.archived ? chip('В архіві', 'amber') : !S.all && S.unit && !S.unit.active ? chip('Вимкнено', 'amber') : null,
       S.me.is_admin ? h('button', { class: 'sm', type: 'button', onclick: () => renderAdmin() }, 'Керування') : null,

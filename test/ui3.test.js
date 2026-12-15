@@ -111,6 +111,11 @@ const DAY = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv'); //
   A((await txt()).includes('доповідей подано сьогодні') && (await txt()).includes('Доповіді: 1 з 3') && (await p.locator('.dunit .bar').count()) === 2, 'керівник: зведення і «Доповіді: 1 з 3» з індикатором на кожному підрозділі');
   await p.locator('.dunit').first().click(); await p.waitForTimeout(600);
   A((await p.getByRole('tab').allInnerTexts()).includes('Журнал'), 'з дашборда відкривається підрозділ');
+  await p.getByRole('button', { name: /Усі підрозділи · дашборд/ }).click(); await p.waitForTimeout(500);
+  A((await p.locator('.dunit').count()) === 2, 'кнопка «‹ Усі підрозділи · дашборд» повертає на дашборд з підрозділу');
+  await p.locator('.dunit').first().click(); await p.waitForTimeout(500);
+  await p.locator('.brand').click(); await p.waitForTimeout(500);
+  A((await p.locator('.dunit').count()) === 2, 'клік по логотипу «Доповіді» теж повертає на дашборд');
   await p.locator('select[aria-label="Підрозділ"]').first().selectOption('all'); await p.waitForTimeout(500);
   await p.getByRole('button', { name: 'Список', exact: true }).click(); await p.waitForTimeout(500);
   A((await p.locator('button.rep').count()) === 0, 'у керівника немає рядка власних доповідей');
