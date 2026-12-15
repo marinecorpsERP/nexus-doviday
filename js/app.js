@@ -6,7 +6,7 @@
   const HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
   const EMBED = HASH.get('embed') === '1';
   const ERP_TOKEN = HASH.get('t');
-  const APP_V = 21; // збільшувати разом з ?v= в index.html і version.json
+  const APP_V = 22; // збільшувати разом з ?v= в index.html і version.json
   // Позначка версії й підказка про нову версію (щоб не гадати, чи завантажився свіжий сайт)
   setTimeout(() => {
     const ver = document.createElement('div'); ver.id = 'ver'; ver.textContent = 'версія ' + APP_V; document.body.appendChild(ver);
@@ -46,6 +46,17 @@
   function toast(t, ms) { const d = h('div', { class: 'toast', role: 'status', text: t }); document.body.appendChild(d); setTimeout(() => d.remove(), ms || 3000); }
   const field = (label, ctl, cls) => h('label', { class: 'f ' + (cls || '') }, h('span', { text: label }), ctl);
   const chip = (t, k) => h('span', { class: 'chip ' + (k || ''), text: t });
+  // колір підрозділу — стабільний від назви (кожен підрозділ має свій відтінок)
+  const unitHue = (name) => { let n = 0; const t = String(name || ''); for (let i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) % 360; return n; };
+  const hueStyle = (name) => '--h:' + unitHue(name);
+  const plural = (n, a, b, c) => { const m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? c : k === 1 ? a : k >= 2 && k <= 4 ? b : c); };
+  const priChip = (p) => (p ? chip(PRI[p], p === 2 ? 'urg' : 'hi') : null);
+  const repChip = (r, txt) => chip(r && r !== 'none' ? '↻ ' + txt : txt, 'rep');
+  const dateChip = (from, to, repeat) => {
+    const t = today(); const end = to || from; const once = !repeat || repeat === 'none';
+    const k = once ? (from < t ? 'red' : from === t ? 'today' : 'date') : (to && to < t ? 'red' : 'date');
+    return chip('📅 ' + fmt(from) + (to ? ' – ' + fmt(to) : ''), k);
+  };
   // ---------- іконки (вбудовані, без залежностей) ----------
   const IC = {
     anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8.5 11h7M5 13c.5 4 3.4 8 7 8s6.5-4 7-8"/>',
@@ -621,8 +632,8 @@
       const canMove = !x.g.boss;
       const c = h('div', { class: 'bcard' + (x.future ? ' fut' : ''), draggable: canMove ? 'true' : 'false' },
         h('b', { text: x.title }),
-        h('div', { class: 'row' }, multi ? h('span', { class: 'chip unit', text: x.g.name }) : null, x.overdue ? chip('прострочена', 'red') : null, x.future ? chip('на ' + fmt(x.date_from)) : null, x.priority ? chip(PRI[x.priority], x.priority === 2 ? 'amber' : 'blue') : null,
-          x.repeat && x.repeat !== 'none' ? chip(x.repeat === 'daily' ? 'щодня' : 'щотижня') : null, x.g.boss ? chip(x.g.pn[x.who] || '—', 'green') : null, x.moved_to ? chip('на ' + fmt(x.moved_to)) : null, x.result === 'part' ? chip('частково (раніше)', 'amber') : null),
+        h('div', { class: 'row' }, multi ? h('span', { class: 'chip unit', style: hueStyle(x.g.name), text: x.g.name }) : null, x.overdue ? chip('прострочена', 'red') : null, x.future ? chip('на ' + fmt(x.date_from)) : null, priChip(x.priority),
+          x.repeat && x.repeat !== 'none' ? repChip(x.repeat, x.repeat === 'daily' ? 'щодня' : 'щотижня') : null, x.g.boss ? chip('👤 ' + (x.g.pn[x.who] || '—'), 'vio') : null, x.moved_to ? chip('на ' + fmt(x.moved_to)) : null, x.result === 'part' ? chip('частково (раніше)', 'amber') : null),
         x.note ? h('p', { class: 'muted', style: 'margin:.2rem 0 0', text: x.note }) : null);
       c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Відкрити задачу: ' + x.title);
       c.addEventListener('click', (e) => { if (e.target.closest('select,option,input,button')) return; openCard(x); });
@@ -702,8 +713,8 @@
     if (S.aview === 'board') { await drawBoardMulti(body, gs, { multi: true, reload: () => renderAll(body) }); return; }
     gs.forEach((g) => {
       const rows = g.tasks.filter((t) => t.status === 'active');
-      const head = clickable(h('div', { class: 'row' }, h('h3', { class: 'grow', text: g.name + ' · ' + rows.length }), chip(ROLE[g.unit.role] || g.unit.role, 'blue'), h('span', { class: 'go', 'aria-hidden': 'true', text: '›' })), () => goUnit(g.unit, g.boss ? 'tasks' : 'report'), 'Відкрити підрозділ ' + g.name);
-      const sec = h('div', { class: 'card' }, head);
+      const head = clickable(h('div', { class: 'row' }, h('h3', { class: 'grow', text: g.name }), chip(plural(rows.length, 'задача', 'задачі', 'задач'), 'cnt'), chip(ROLE[g.unit.role] || g.unit.role, 'blue'), h('span', { class: 'go', 'aria-hidden': 'true', text: '›' })), () => goUnit(g.unit, g.boss ? 'tasks' : 'report'), 'Відкрити підрозділ ' + g.name);
+      const sec = h('div', { class: 'card ucard', style: hueStyle(g.name) }, head);
       if (!rows.length) sec.append(h('p', { class: 'muted', text: 'Активних задач немає.' }));
       rows.forEach((t) => sec.append(taskItem(g.U, t, g.pn, g.cn, g.boss)));
       body.append(sec);
@@ -758,8 +769,8 @@
   function taskItem(U, t, pn, cn, boss) {
     const rep = t.repeat === 'none' ? 'разово' : t.repeat === 'daily' ? 'щодня' : 'щотижня (' + DOWS[t.repeat_dow] + ')';
     const sumry = h('summary', { class: 'row' }, h('b', { class: 'grow', text: t.title }),
-      t.priority ? chip(PRI[t.priority], t.priority === 2 ? 'amber' : 'blue') : null, chip(rep), chip(fmt(t.date_from) + (t.date_to ? ' – ' + fmt(t.date_to) : '')),
-      boss ? chip(t.assignee_id ? (pn[t.assignee_id] || '—') : 'усі', 'green') : (t.kind === 'own' ? chip('моя') : null), t.status !== 'active' ? chip(t.status === 'paused' ? 'пауза' : 'закрита', 'amber') : null);
+      priChip(t.priority), repChip(t.repeat, rep), dateChip(t.date_from, t.date_to, t.repeat),
+      boss ? chip((t.assignee_id ? '👤 ' + (pn[t.assignee_id] || '—') : '👥 усі'), 'vio') : (t.kind === 'own' ? chip('моя', 'vio') : null), t.status !== 'active' ? chip(t.status === 'paused' ? 'пауза' : 'закрита', 'amber') : null);
     const det = h('details', { class: 'card task' }, sumry);
     const inner = h('div', { class: 'task-in' });
     det.append(inner);
@@ -900,7 +911,7 @@
       const rep = r.r_workday
         ? (isBoss ? 'Доповіді: ' + r.r_submitted + ' з ' + r.r_members + (r.r_drafts ? ' · чернеток ' + r.r_drafts : '') : (r.r_submitted ? 'Доповідь подано' : r.r_drafts ? 'Доповідь: чернетка' : 'Доповідь не подано'))
         : 'Сьогодні вихідний';
-      body.append(clickable(h('div', { class: 'card dunit' },
+      body.append(clickable(h('div', { class: 'card dunit ucard', style: hueStyle(r.r_name) },
         h('div', { class: 'row' }, h('b', { class: 'grow', text: r.r_name }), chip(ROLE[r.r_role] || r.r_role, 'blue'), h('span', { class: 'go', 'aria-hidden': 'true', text: '›' })),
         h('div', { class: 'row' }, h('span', { text: rep }), r.r_rate7 !== null && r.r_rate7 !== undefined ? h('span', { class: 'muted', text: 'за 7 днів: ' + r.r_rate7 + '%' }) : null),
         isBoss && r.r_workday ? h('div', { class: 'bar', role: 'img', 'aria-label': 'Подано ' + pct + '%' }, h('i', { style: 'width:' + pct + '%' })) : null,

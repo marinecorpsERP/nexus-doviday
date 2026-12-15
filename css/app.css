@@ -129,7 +129,7 @@ details.task { padding:.7rem 1rem; } details.task > summary { cursor:pointer; li
 .newver { background:var(--accent); color:var(--accent-ink); padding:.55rem 1rem; text-align:center; font-weight:600; position:sticky; top:0; z-index:50; }
 .newver button { margin-left:.5rem; min-height:2rem; }
 
-.chip.unit { background:var(--surface); color:var(--ink); border-color:var(--line); font-weight:700; }
+.chip.unit { --h:200; background:color-mix(in srgb, hsl(var(--h) 65% 48%) 18%, var(--surface)); color:color-mix(in srgb, hsl(var(--h) 70% 32%) 75%, var(--ink)); border-color:color-mix(in srgb, hsl(var(--h) 65% 48%) 45%, transparent); font-weight:700; }
 button.rep { text-align:left; } button.rep.ok { border-color:var(--ok); color:var(--ok); } button.rep.dr { border-color:var(--warn); color:var(--warn); } button.rep.no { border-color:var(--bad); color:var(--bad); }
 
 button.k { text-align:left; font:inherit; color:inherit; cursor:pointer; }
@@ -141,3 +141,22 @@ button.chip.lnk { cursor:pointer; font:inherit; } button.chip.lnk:hover, button.
 .danger { border-color:var(--bad); color:var(--bad); } .card.dim { opacity:.7; }
 .kpi .k.bad b { color: var(--bad); } .dunit .bar { height: 8px; border-radius: 4px; background: rgba(120,130,140,.25); overflow: hidden; margin: .35rem 0; } .dunit .bar i { display: block; height: 100%; background: var(--ok); }
 .clk { cursor: pointer; } .card.clk:hover, .card.clk:focus-visible { border-color: var(--pri, #1f5fae); box-shadow: 0 0 0 2px rgba(31,95,174,.2); } .row.clk:hover h3, .row.clk:focus-visible h3 { text-decoration: underline; } .go { font-size: 1.3rem; line-height: 1; opacity: .5; } .clk:hover .go { opacity: 1; }
+
+/* семантичні кольори чипів: пріоритет — оранж/червоний (заливка), дата — червона/синя/нейтральна, виконавець — фіолетовий, повтор — рамка */
+:root { --vio:#6A3FB5; --vio-bg:#ECE4F8; --hi:#C76A00; --urg:#C62828; }
+:root[data-theme="storm"] { --vio:#C3A6F5; --vio-bg:#2A2147; --hi:#F29A4A; --urg:#FF8A84; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --vio:#C3A6F5; --vio-bg:#2A2147; --hi:#F29A4A; --urg:#FF8A84; } }
+.chip.vio { background:var(--vio-bg); color:var(--vio); border-color:transparent; }
+.chip.hi { background:var(--hi); color:#fff; border-color:transparent; }
+.chip.urg { background:var(--urg); color:#fff; border-color:transparent; }
+:root[data-theme="storm"] .chip.hi, :root[data-theme="storm"] .chip.urg { color:#1b1206; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .chip.hi, :root[data-theme="auto"] .chip.urg { color:#1b1206; } }
+.chip.today { background:var(--brand); color:var(--brand-ink); border-color:transparent; }
+.chip.rep { background:transparent; border-style:dashed; color:var(--muted); }
+.chip.cnt { background:var(--surface); color:var(--ink); }
+.chip.date { background:var(--surface2); color:var(--ink); }
+/* картка підрозділу: кольорова смуга зліва + тонована шапка */
+.ucard { --h:200; border-left:6px solid hsl(var(--h) 60% 48%); padding-top:.5rem; }
+.ucard > .row:first-child { margin:-.5rem -1.1rem .7rem -1.1rem; padding:.7rem 1.1rem; background:color-mix(in srgb, hsl(var(--h) 65% 48%) 14%, var(--surface)); border-bottom:1px solid color-mix(in srgb, hsl(var(--h) 65% 48%) 30%, transparent); }
+.ucard > .row:first-child h3 { margin:0; font-size:1.15rem; }
+.ucard .card.task { box-shadow:none; }
