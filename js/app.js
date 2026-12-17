@@ -6,7 +6,7 @@
   const HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
   const EMBED = HASH.get('embed') === '1';
   const ERP_TOKEN = HASH.get('t');
-  const APP_V = 23; // збільшувати разом з ?v= в index.html і version.json
+  const APP_V = 24; // збільшувати разом з ?v= в index.html і version.json
   // Позначка версії й підказка про нову версію (щоб не гадати, чи завантажився свіжий сайт)
   setTimeout(() => {
     const ver = document.createElement('div'); ver.id = 'ver'; ver.textContent = 'версія ' + APP_V; document.body.appendChild(ver);
@@ -893,18 +893,60 @@
     const sum = (f) => live.filter(boss).reduce((a, r) => a + (f(r) || 0), 0);
     const mine = live.filter((r) => !boss(r));
     const expected = sum((r) => (r.r_workday ? r.r_members : 0)), submitted = sum((r) => (r.r_workday ? r.r_submitted : 0));
-    const tiles = [];
+    const tiles = [], panel = h('div');
+    let cur = null, cache = null;
+    const KL = { sub: 'Доповіді сьогодні', over: 'Прострочені задачі', open: 'В роботі на сьогодні', done: 'Виконано сьогодні', mover: 'Мої прострочені', mopen: 'Мої задачі на сьогодні' };
+    const loadItems = async () => {
+      if (cache) return cache;
+      cache = [];
+      await Promise.all(groups.map(async (g) => {
+        const members = g.boss ? g.U.people.filter((q) => q.active && q.role === 'member') : [{ user_id: S.me.id, name: g.pn[S.me.id] || 'Я' }];
+        const lists = await Promise.all(members.map((m) => rpc('dv_plan', { p_unit: g.U.id, p_user: m.user_id, p_day: today() }).then((r) => (r || []).map((x) => Object.assign({ g, who: m.name }, x)))));
+        lists.forEach((l) => cache.push(...l));
+      }));
+      return cache;
+    };
+    const show = async (key) => {
+      if (cur === key) { cur = null; panel.textContent = ''; tiles.forEach((t) => t.classList.remove('on')); return; }
+      cur = key; tiles.forEach((t) => t.classList.toggle('on', t.dataset.k === key));
+      const card = h('div', { class: 'card sub' }), close = h('button', { class: 'sm', type: 'button', text: 'Закрити' });
+      close.onclick = () => { cur = null; panel.textContent = ''; tiles.forEach((t) => t.classList.remove('on')); };
+      panel.textContent = ''; panel.append(card);
+      if (key === 'sub') {
+        const rs = live.filter(boss).filter((r) => r.r_workday).sort((x, y) => (y.r_members - y.r_submitted) - (x.r_members - x.r_submitted));
+        card.append(h('div', { class: 'row' }, h('h3', { class: 'grow', text: KL[key] + ' — ' + rs.reduce((a, r) => a + r.r_submitted, 0) + ' з ' + rs.reduce((a, r) => a + r.r_members, 0) }), close));
+        if (!rs.length) card.append(h('p', { class: 'muted', text: 'Сьогодні вихідний у всіх ваших підрозділах.' }));
+        else card.append(h('ul', { class: 'plain' }, ...rs.map((r) => clickable(h('li', { class: 'row' }, h('b', { class: 'grow', text: r.r_name }), chip(r.r_submitted + ' з ' + r.r_members, r.r_submitted >= r.r_members ? 'green' : 'amber'), r.r_drafts ? chip('чернеток ' + r.r_drafts) : null, h('span', { class: 'go', 'aria-hidden': 'true', text: '›' })), () => { const g = byId[r.r_unit]; if (g) goUnit(g.unit, 'journal'); }, 'Відкрити підрозділ ' + r.r_name))));
+        card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return;
+      }
+      card.append(h('p', { class: 'muted', text: 'Завантаження…' }));
+      let list = [];
+      try { list = await loadItems(); } catch (e) { card.textContent = ''; card.append(h('p', { class: 'err', text: errText(e) })); return; }
+      if (cur !== key) return;
+      const mineKey = key === 'mover' || key === 'mopen';
+      const f = { over: (x) => !x.result && x.overdue, mover: (x) => !x.result && x.overdue, open: (x) => !x.result && !x.overdue, mopen: (x) => !x.result && !x.overdue, done: (x) => x.result === 'done' }[key];
+      const rows = list.filter((x) => (mineKey ? !x.g.boss : x.g.boss) && f(x)).sort((x, y) => x.g.name.localeCompare(y.g.name, 'uk'));
+      card.textContent = '';
+      card.append(h('div', { class: 'row' }, h('h3', { class: 'grow', text: KL[key] + ' — ' + rows.length }), close));
+      if (!rows.length) card.append(h('p', { class: 'muted', text: 'Таких задач немає.' }));
+      else card.append(h('ul', { class: 'plain' }, ...rows.map((x) => clickable(h('li', { class: 'row' }, h('b', { class: 'grow', text: x.title }),
+        h('span', { class: 'chip unit', style: hueStyle(x.g.name), text: x.g.name }), x.g.boss ? chip('👤 ' + x.who, 'vio') : null, x.overdue ? chip('прострочена', 'red') : null, priChip(x.priority), h('span', { class: 'go', 'aria-hidden': 'true', text: '›' })),
+        () => goUnit(x.g.unit, x.g.boss ? 'tasks' : 'report'), 'Відкрити підрозділ ' + x.g.name + ': ' + x.title))));
+      card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
+    const tile = (key, bad, big, label) => { const t = clickable(h('div', { class: 'k' + (bad ? ' bad' : ''), 'data-k': key }, h('b', { text: big }), h('span', { text: label })), () => show(key), label + ': ' + big + ' — показати'); tiles.push(t); return t; };
     if (live.some(boss)) {
-      tiles.push(h('div', { class: 'k' }, h('b', { text: expected ? submitted + ' з ' + expected : '—' }), h('span', { text: 'доповідей подано сьогодні' })));
-      tiles.push(h('div', { class: 'k' + (sum((r) => r.r_overdue) ? ' bad' : '') }, h('b', { text: String(sum((r) => r.r_overdue)) }), h('span', { text: 'прострочених задач' })));
-      tiles.push(h('div', { class: 'k' }, h('b', { text: String(sum((r) => r.r_open)) }), h('span', { text: 'в роботі на сьогодні' })));
-      tiles.push(h('div', { class: 'k' }, h('b', { text: String(sum((r) => r.r_done)) }), h('span', { text: 'виконано сьогодні' })));
+      tile('sub', false, expected ? submitted + ' з ' + expected : '—', 'доповідей подано сьогодні');
+      tile('over', sum((r) => r.r_overdue), String(sum((r) => r.r_overdue)), 'прострочених задач');
+      tile('open', false, String(sum((r) => r.r_open)), 'в роботі на сьогодні');
+      tile('done', false, String(sum((r) => r.r_done)), 'виконано сьогодні');
     }
     if (mine.length) {
-      tiles.push(h('div', { class: 'k' + (mine.reduce((a, r) => a + r.r_overdue, 0) ? ' bad' : '') }, h('b', { text: String(mine.reduce((a, r) => a + r.r_overdue, 0)) }), h('span', { text: 'моїх прострочених' })));
-      tiles.push(h('div', { class: 'k' }, h('b', { text: String(mine.reduce((a, r) => a + r.r_open, 0)) }), h('span', { text: 'моїх задач на сьогодні' })));
+      const mo = mine.reduce((a, r) => a + r.r_overdue, 0), mp = mine.reduce((a, r) => a + r.r_open, 0);
+      tile('mover', mo, String(mo), 'моїх прострочених');
+      tile('mopen', false, String(mp), 'моїх задач на сьогодні');
     }
-    if (tiles.length) body.append(h('div', { class: 'kpi' }, ...tiles));
+    if (tiles.length) body.append(h('div', { class: 'kpi' }, ...tiles), panel);
     // проблемні підрозділи зверху: прострочені, потім ті, де ще не подали
     const score = (r) => (r.r_overdue || 0) * 100 + (r.r_workday ? Math.max(0, r.r_members - r.r_submitted) : 0);
     live.slice().sort((a, b) => score(b) - score(a) || a.r_name.localeCompare(b.r_name, 'uk')).forEach((r) => {

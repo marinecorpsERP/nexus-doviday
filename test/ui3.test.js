@@ -89,6 +89,11 @@ const DAY = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv'); //
   A((await txt()).includes('Доповіді за сьогодні') && (await p.locator('button.rep').count()) === 2, 'за замовчуванням відкрито «Усі підрозділи» з рядком доповідей за сьогодні (2 підрозділи)');
   A((await p.locator('select[aria-label="Підрозділ"]').first().inputValue()) === 'all', 'у селекторі обрано «Усі підрозділи»');
   A((await p.locator('.dunit').count()) === 2 && (await txt()).includes('моїх задач на сьогодні'), 'за замовчуванням — «Дашборд»: картка на кожен підрозділ і зведення «моїх задач»');
+  await p.locator('.kpi .k', { hasText: 'моїх задач на сьогодні' }).click(); await p.waitForTimeout(700);
+  A((await txt()).includes('Мої задачі на сьогодні — ') && (await p.locator('.sub li.clk').count()) >= 1, 'плитка «моїх задач на сьогодні» розкриває список задач');
+  await p.locator('.sub li.clk').first().click(); await p.waitForTimeout(600);
+  A((await p.getByRole('tab').allInnerTexts()).length > 0 && (await p.getByRole('button', { name: /Усі підрозділи · дашборд/ }).count()) === 1, 'клік по задачі зі списку плитки відкриває її підрозділ');
+  await p.getByRole('button', { name: /Усі підрозділи · дашборд/ }).click(); await p.waitForTimeout(500);
   A((await p.locator('.dunit').first().innerText()).includes('прострочено 2'), 'підрозділ із простроченими — першим і з червоним чипом');
   await p.getByRole('button', { name: 'Список', exact: true }).click(); await p.waitForTimeout(500);
   A((await txt()).includes('Підготувати список') && (await txt()).includes('Задача другого підрозділу') && !(await txt()).includes('Чужа задача Б'), 'у списку задачі з обох підрозділів, чужих немає');
